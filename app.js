@@ -19536,6 +19536,106 @@ async function viewFournPdf(id) {
   } catch (e) { toast('Erreur : ' + e.message, '#e63946'); }
 }
 
+// ---- Impression directe des pièces fournisseurs -------------------------------
+// Réunit les PDF / photos des factures choisies en UN seul PDF et lance
+// l'impression : plus besoin d'ouvrir chaque trombone un par un.
+let _pdfLibPromise = null;
+function _chargerPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!_pdfLibPromise) _pdfLibPromise = new Promise((ok, ko) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    sc.onload = () => window.PDFLib ? ok(window.PDFLib) : ko(new Error('module PDF indisponible'));
+    sc.onerror = () => { _pdfLibPromise = null; ko(new Error('module PDF non chargé (connexion ?)')); };
+    document.head.appendChild(sc);
+  });
+  return _pdfLibPromise;
+}
+async function _imgVersPng(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('image illisible')); i.src = url; });
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return await new Promise(ok => c.toBlob(ok, 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
+function _imprimerBlobPdf(blob) {
+  const url = URL.createObjectURL(blob);
+  const old = document.getElementById('fourn-print-frame'); if (old) old.remove();
+  const fr = document.createElement('iframe');
+  fr.id = 'fourn-print-frame';
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+  fr.onload = () => setTimeout(() => {
+    try { fr.contentWindow.focus(); fr.contentWindow.print(); }
+    catch (e) { window.open(url, '_blank'); }
+  }, 400);
+  fr.src = url;
+  document.body.appendChild(fr);
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 15 * 60 * 1000);
+}
+async function fournImprimerPieces(ids) {
+  const liste = (DB.fournisseurs || []).filter(f => f && f.pdfPath && ids.indexOf(f.id) >= 0)
+    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  if (!liste.length) { toast('Aucune pièce jointe à imprimer', '#e63946'); return; }
+  // Safari n'imprime pas un PDF caché : on ouvre un onglet tout de suite (sinon bloqué), puis on y met le PDF.
+  const safari = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+  const win = safari ? window.open('', '_blank') : null;
+  if (win) { try { win.document.write('<p style="font:16px -apple-system,sans-serif;padding:24px;color:#0d1b3e">Préparation de l\'impression…</p>'); } catch (e) {} }
+  toast('🖨️ Préparation de ' + liste.length + ' pièce' + (liste.length > 1 ? 's' : '') + '…', '#1a3a6b');
+  try {
+    const PL = await _chargerPdfLib();
+    const out = await PL.PDFDocument.create();
+    const rates = [];
+    for (const f of liste) {
+      try {
+        const { data, error } = await _sbLienSigne('fournisseurs-pdfs', f.pdfPath, { silencieux: true });
+        if (error || !data) throw new Error((error && error.message) || 'lien');
+        const rep = await fetch(data.signedUrl);
+        if (!rep.ok) throw new Error('HTTP ' + rep.status);
+        const blob = await rep.blob();
+        const type = String(blob.type || '').toLowerCase();
+        const ext = (String(f.pdfPath).split('?')[0].split('.').pop() || '').toLowerCase();
+        if (type.indexOf('pdf') >= 0 || ext === 'pdf') {
+          const src = await PL.PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true });
+          const pages = await out.copyPages(src, src.getPageIndices());
+          pages.forEach(p => out.addPage(p));
+        } else {
+          let img;
+          if (/jpe?g/.test(type) || ext === 'jpg' || ext === 'jpeg') img = await out.embedJpg(await blob.arrayBuffer());
+          else if (/png/.test(type) || ext === 'png') img = await out.embedPng(await blob.arrayBuffer());
+          else img = await out.embedPng(await (await _imgVersPng(blob)).arrayBuffer());
+          const W = 595.28, H = 841.89, m = 28;                       // page A4, marge 1 cm
+          const k = Math.min((W - 2 * m) / img.width, (H - 2 * m) / img.height);
+          const w = img.width * k, h = img.height * k;
+          out.addPage([W, H]).drawImage(img, { x: (W - w) / 2, y: H - m - h, width: w, height: h });
+        }
+      } catch (e) {
+        rates.push(((f.nom || '?') + (f.numero ? ' ' + f.numero : '')).trim());
+      }
+    }
+    if (!out.getPageCount()) throw new Error('aucune pièce lisible');
+    const pdf = new Blob([await out.save()], { type: 'application/pdf' });
+    if (win) win.location.href = URL.createObjectURL(pdf);
+    else _imprimerBlobPdf(pdf);
+    if (rates.length) toast('⚠️ ' + rates.length + ' pièce(s) non imprimable(s) : ' + rates.slice(0, 3).join(', ') + (rates.length > 3 ? '…' : ''), '#e63946');
+    else toast('🖨️ ' + liste.length + ' pièce' + (liste.length > 1 ? 's' : '') + ' prête' + (liste.length > 1 ? 's' : '') + ' à imprimer');
+  } catch (e) {
+    if (win) { try { win.close(); } catch (x) {} }
+    toast('Impression impossible : ' + e.message, '#e63946');
+  }
+}
+// Imprime toutes les pièces visibles (année, catégorie, recherche et vue en cours).
+function fournImprimerVue() {
+  let items = _fournFiltrees().filter(f => f.pdfPath);
+  if (_fournVue === 'tickets') items = items.filter(_fournEstTicket);
+  items.sort((a, b) => String(a.secteur || '').localeCompare(String(b.secteur || '')) || String(a.dateDoc || '9999').localeCompare(String(b.dateDoc || '9999')));
+  if (!items.length) { toast('Aucune pièce jointe dans cette vue', '#e63946'); return; }
+  if (items.length > 40 && !confirm(items.length + ' pièces vont être réunies pour l\'impression. Continuer ?')) return;
+  fournImprimerPieces(items.map(f => f.id));
+}
+
 function confirmDeleteFourn(id, label) {
   $('confirm-msg').textContent = `Supprimer le fournisseur "${label}" ?`;
   $('confirm-btn').onclick = async () => {
@@ -20703,7 +20803,7 @@ function _fournTicketsHtml(items) {
       <span class="tt">${_displayMontant(total)} <span class="c">CHF</span></span></div>
     <div class="fo-fb"><table class="fo-tbl">
       <thead><tr><th style="width:92px;">Date</th><th style="width:190px;">Commerce</th><th style="width:170px;">Catégorie</th>
-        <th>Détail</th><th class="r" style="width:80px;">TVA</th><th class="r" style="width:92px;">TTC</th><th style="width:112px;"></th></tr></thead>
+        <th>Détail</th><th class="r" style="width:80px;">TVA</th><th class="r" style="width:92px;">TTC</th><th style="width:144px;"></th></tr></thead>
       ${Object.keys(mois).map(k => {
         const arr = mois[k];
         const st = arr.reduce((s, f) => s + (parseFloat(f.montant) || 0), 0);
@@ -20723,6 +20823,7 @@ function _fournTicketsHtml(items) {
               <td class="r num tot">${_displayMontant(f.montant || 0)}</td>
               <td class="act">
                 ${f.pdfPath ? `<button class="fo-b" onclick="viewFournPdf('${f.id}')" onmouseenter="fournPdfPreview('${f.id}', this)" onmouseleave="bonPdfPreviewHide()">${CK_ICO.trombone}</button>` : '<span class="fo-b vide"></span>'}
+                ${f.pdfPath ? `<button class="fo-b pr" onclick="fournImprimerPieces(['${f.id}'])" title="Imprimer cette facture"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17.5" cy="12" r=".6" fill="currentColor"/></svg></button>` : '<span class="fo-b vide"></span>'}
                 <button class="fo-b ed" onclick="openFournEdit('${f.id}')" title="Modifier">${CK_ICO.crayon}</button>
                 <button class="fo-b su" onclick="confirmDeleteFourn('${f.id}','${String(f.nom || '').replace(/'/g, "\\'")}')" title="Supprimer">${CK_ICO.suppr}</button>
               </td></tr>`;
@@ -20821,9 +20922,11 @@ function renderFournisseurs() {
       </div>
     </div>` : '';
 
+  const _nbPjVue = items.filter(f => f.pdfPath && (_fournVue !== 'tickets' || _fournEstTicket(f))).length;
   const actions = `<div class="fo-acts">
       <button class="fo-ab pri" onclick="fournExportCsv()">${CK_ICO.telech}Export comptable</button>
       <button class="fo-ab" onclick="fournChercherDoublons()">${CK_ICO.copie}Chercher les doublons</button>
+      ${_nbPjVue ? `<button class="fo-ab" onclick="fournImprimerVue()" title="Réunit toutes les pièces jointes de la vue affichée (année, catégorie, recherche) en un seul PDF à imprimer">${CK_ICO.pdf}Imprimer les pièces<span class="b">${_nbPjVue}</span></button>` : ''}
       ${nbSansTva ? `<button class="fo-ab warn" onclick="fournCalcTvaToutes(8.1)">Calculer la TVA 8.1 %<span class="b">${nbSansTva}</span></button>` : ''}
       ${_fournCatFiltre ? `<button class="fo-ab clr" onclick="fournSetCat('')">✕&nbsp; ${_escapeHtml(_fournCatFiltre)}</button>` : ''}
     </div>`;
@@ -20871,7 +20974,7 @@ function renderFournisseurs() {
           <thead><tr>
             <th style="width:82px;">Date</th><th style="width:165px;">Fournisseur</th><th style="width:108px;">Pièce</th>
             <th>Libellé</th><th class="r" style="width:86px;">HT</th><th class="r" style="width:86px;">TVA</th>
-            <th class="r" style="width:98px;">TTC</th><th style="width:112px;"></th>
+            <th class="r" style="width:98px;">TTC</th><th style="width:144px;"></th>
           </tr></thead>
           <tbody>
           ${arr.map(f => {
@@ -20889,6 +20992,7 @@ function renderFournisseurs() {
               <td class="r num tot">${_displayMontant(f.montant || 0)}</td>
               <td class="act">
                 ${f.pdfPath ? `<button class="fo-b" onclick="viewFournPdf('${f.id}')" onmouseenter="fournPdfPreview('${f.id}', this)" onmouseleave="bonPdfPreviewHide()">${CK_ICO.trombone}</button>` : '<span class="fo-b vide"></span>'}
+                ${f.pdfPath ? `<button class="fo-b pr" onclick="fournImprimerPieces(['${f.id}'])" title="Imprimer cette facture"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17.5" cy="12" r=".6" fill="currentColor"/></svg></button>` : '<span class="fo-b vide"></span>'}
                 <button class="fo-b ed" onclick="openFournEdit('${f.id}')" title="Modifier">${CK_ICO.crayon}</button>
                 <button class="fo-b su" onclick="confirmDeleteFourn('${f.id}','${String(f.nom || '').replace(/'/g, "\\'")}')" title="Supprimer">${CK_ICO.suppr}</button>
               </td>

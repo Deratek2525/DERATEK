@@ -2404,6 +2404,8 @@ svg.nz { width: 100%; height: 100%; display: block; fill: currentColor; stroke: 
 .fo-b svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 .fo-b.ed svg{stroke:#fff;}
 .fo-b.su svg{stroke:#dc2626;}
+.fo-b.pr{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;}
+.fo-b.pr svg{stroke:#1d4ed8;}
 .fo-ab svg{width:15px;height:15px;margin-right:8px;fill:none;stroke:currentColor;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round;}
 .fo-chip{display:inline-flex;align-items:center;gap:7px;}
@@ -2522,3 +2524,7 @@ svg.nz { width: 100%; height: 100%; display: block; fill: currentColor; stroke: 
 #rapport-tabs-bar .tab{color:#c7d2e8;font-size:12.5px;padding:11px 16px;border-radius:9px 9px 0 0;border-bottom:3px solid transparent;margin-bottom:-3px}
 #rapport-tabs-bar .tab:hover{color:#fff;background:rgba(255,255,255,.08)}
 #rapport-tabs-bar .tab.active{color:#0d1b3e;background:#fff;border-bottom-color:#fff}
+/* Bouton imprimer d'une facture fournisseur : bien visible */
+.fo-b.pr{background:#eef4ff;border-color:#bfd3ff;color:#1d4ed8}
+.fo-b.pr:hover{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.fo-b.pr:hover svg{stroke:#fff}
