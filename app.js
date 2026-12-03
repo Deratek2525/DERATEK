@@ -21783,7 +21783,31 @@ function renderCompta() {
             <button class="btn btn-ghost btn-sm" onclick="fiscRenommer('${d.id}')" title="Renommer">✏️</button>
             <button class="btn btn-ghost btn-sm" onclick="fiscSupprimer('${d.id}')" title="Supprimer">🗑</button>
           </td></tr>`).join('')}</tbody></table>`
-        : '<div class="mut" style="padding:10px 4px">Aucun document pour cette année.</div>'}
+        : ''}
+      ${(() => {
+        // Les pièces fiscales déjà classées dans Fournisseurs apparaissent ici automatiquement (sans doublon)
+        const FISC_FOURN = [['Décompte TVA', 'TVA'], ['Charges sociales / AVS', 'AVS / LPP / charges sociales'], ['Salaires', 'Salaires (fiches de salaire)'],
+                            ['Impôts / taxes', 'Impôts'], ['Assurances', 'Assurances'], ['Honoraires / fiduciaire', 'Bouclement / fiduciaire']];
+        const pieces = (DB.fournisseurs || []).filter(f => String(f.dateDoc || '').slice(0, 4) === String(an) && FISC_FOURN.some(c => c[0] === f.secteur));
+        if (!pieces.length && !fiscs.length) return '<div class="mut" style="padding:10px 4px">Aucun document pour cette année.</div>';
+        if (!pieces.length) return '';
+        return `<div class="cp-sub">Repris automatiquement de la rubrique <b>Fournisseurs</b> (${pieces.length} pièces)</div>` +
+          FISC_FOURN.map(([sec, lib]) => {
+            const arr = pieces.filter(f => f.secteur === sec).sort((x, y) => String(x.dateDoc || '').localeCompare(String(y.dateDoc || '')));
+            if (!arr.length) return '';
+            const tot = arr.reduce((t, f) => t + (parseFloat(f.montant) || 0), 0);
+            return `<div class="cp-grp"><div class="cp-grp-h"><b>${_escapeHtml(lib)}</b><span>${arr.length} pièce${arr.length > 1 ? 's' : ''} · ${_cm(tot)} CHF</span></div>
+              <table class="cp-tbl fisc"><tbody>${arr.map(f => `<tr>
+                <td style="width:86px" class="mut">${fmtDate(f.dateDoc) || '—'}</td>
+                <td><b>${_escapeHtml(f.nom || '—')}</b><div class="mut">${_escapeHtml(String(f.description || '').slice(0, 90))}</div></td>
+                <td class="r num" style="width:110px">${_cm(f.montant)}</td>
+                <td class="r" style="white-space:nowrap;width:210px">${f.pdfPath
+                  ? `<button class="btn btn-ghost btn-sm" onclick="viewFournPdf('${f.id}')" onmouseenter="fournPdfPreview('${f.id}', this)" onmouseleave="bonPdfPreviewHide()">👁 Voir</button>
+                     <button class="btn btn-ghost btn-sm" onclick="fournImprimerPieces(['${f.id}'])">🖨 Imprimer</button>`
+                  : '<span class="mut">PDF non joint</span>'}</td>
+              </tr>`).join('')}</tbody></table></div>`;
+          }).join('');
+      })()}
     </div>`;
 }
 function comptaEditMois(an, m) {
