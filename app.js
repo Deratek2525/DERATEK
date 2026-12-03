@@ -18388,6 +18388,7 @@ const FOURN_CATS = [
   { n: 'Loyer',                     i: '🏠', c: '#16a34a', tva: false },
   { n: 'Assurances',                i: '🛡', c: '#14b8a6', tva: false },
   { n: 'Charges sociales / AVS',    i: '🏛', c: '#8b5cf6', tva: false },
+  { n: '3e pilier',                 i: '🐷', c: '#0891b2', tva: false },
   { n: 'Décompte TVA',              i: '🧾', c: '#0f766e', tva: false },
   { n: 'Impôts / taxes',            i: '🧾', c: '#dc2626', tva: false },
   { n: 'Frais bancaires',           i: '🏦', c: '#475569', tva: false },
@@ -18426,6 +18427,7 @@ const FOURN_SVG = {
   'Loyer':             '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   'Assurances':                '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   'Charges sociales / AVS':    '<path d="M3 21h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 10h18L12 4z"/>',
+  '3e pilier':                 '<path d="M12 3 3 8h18z"/><path d="M6 10v8M12 10v8M18 10v8M3 21h18"/>',
   'Impôts / taxes':            '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="m9 14 6-6M9.5 8.5h.01M14.5 13.5h.01"/>',
   'Frais bancaires':           '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   'Salaires':                  '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11"/><circle cx="16" cy="13.5" r="1"/>',
@@ -18445,6 +18447,7 @@ function _fournAvecTva(nom) { const c = _fournCat(nom); return c ? c.tva : true;
 // Devine la catégorie d'après le fournisseur et le descriptif.
 // Sert au dépôt d'un nouveau PDF ET au rangement des factures déjà en ligne.
 const _FOURN_REGLES = [
+  [/3e pilier|3.me pilier|troisi.me pilier|pilier 3a|\bs.ule 3a\b|pr.voyance li.e/i, '3e pilier'],
   [/avs|caisse de compensation|lpp|2e pilier|deuxi.me pilier|allocations familiales|suva/i, 'Charges sociales / AVS'],
   [/assurance|vaudoise|mobili.re|helvetia|allianz|\baxa\b|baloise|zurich assur|generali|rc pro/i, 'Assurances'],
   [/administration f.d.rale des contributions|d.compte (de la )?tva|\bestv\b|eidg.*steuerverwaltung|tdfn|dette fiscale nette/i, 'Décompte TVA'],
