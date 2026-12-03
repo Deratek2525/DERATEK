@@ -232,6 +232,29 @@ const DB = {
     }
   },
 
+  // Recharge des tables depuis Supabase (dépenses ajoutées depuis la tablette, le téléphone
+  // ou un autre ordinateur). Ne touche jamais une table qui a une saisie locale pas encore envoyée.
+  async refresh(tables) {
+    if (!sb) return false;
+    let changed = false;
+    for (const t of tables) {
+      if (this._pending.has(t)) continue;
+      try {
+        const { data, error } = await sb.from(t).select('*');
+        if (error) { console.warn('Refresh', t, error); continue; }
+        if (this._pending.has(t)) continue;
+        if (JSON.stringify(this._cache[t]) !== JSON.stringify(this._lastSync[t])) continue;
+        const fresh = (data || []).map(r => toJs(t, r));
+        const sig = a => JSON.stringify([...a].sort((x, y) => String(x.id).localeCompare(String(y.id))));
+        if (sig(fresh) === sig(this._cache[t])) continue;
+        this._cache[t] = fresh;
+        this._lastSync[t] = JSON.parse(JSON.stringify(fresh));
+        changed = true;
+      } catch (err) { console.warn('Refresh error', t, err); }
+    }
+    return changed;
+  },
+
   async _sync(table) {
     if (!sb) return;
     let _syncFailed = false;
@@ -610,7 +633,7 @@ function showScreen(name) {
   if (name === 'rapprochement') renderRapprochement();
   if (name === 'tva')          renderTVA();
   if (name === 'stats')        renderStats();
-  if (name === 'compta')       renderCompta();
+  if (name === 'compta')       { renderCompta(); _comptaRafraichir(); }
   if (name === 'rapport-edit' && typeof _richifyReportFields === 'function') setTimeout(() => { _richifyReportFields(); if (typeof _rapPdfLive === 'function') _rapPdfLive(); }, 0);
   window.scrollTo(0, 0);
 }
@@ -21723,6 +21746,23 @@ let _comptaAnnee = String(new Date().getFullYear());
 let _fiscCat = FISC_CATS[0];
 function _cm(x) { return (Math.round((parseFloat(x) || 0) * 100) / 100).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function comptaSetAnnee(a) { _comptaAnnee = a; renderCompta(); }
+// Recharge les dépenses (Fournisseurs), les encaissements et les documents fiscaux
+// depuis Supabase, puis réaffiche l'onglet s'il est toujours ouvert.
+let _comptaRefreshEnCours = false;
+async function _comptaRafraichir() {
+  if (_comptaRefreshEnCours || typeof DB.refresh !== 'function') return;
+  _comptaRefreshEnCours = true;
+  try {
+    const ch = await DB.refresh(['fournisseurs', 'compta_mois', 'documents_fiscaux']);
+    const ecran = $('screen-compta');
+    if (ch && ecran && ecran.classList.contains('active')) renderCompta();
+  } finally { _comptaRefreshEnCours = false; }
+}
+// Quand on revient sur l'application (autre onglet, autre fenêtre, réveil de l'ordinateur)
+document.addEventListener('visibilitychange', () => {
+  const ecran = $('screen-compta');
+  if (document.visibilityState === 'visible' && ecran && ecran.classList.contains('active')) _comptaRafraichir();
+});
 
 function renderCompta() {
   updateNavCounts();
