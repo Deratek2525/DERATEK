@@ -18385,7 +18385,7 @@ const FOURN_CATS = [
   { n: 'Formation / documentation', i: '📚', c: '#7c3aed', tva: true  },
   { n: 'Frais de port / douane',    i: '📮', c: '#94a3b8', tva: true  },
   { n: 'Repas / restaurant',        i: '🍽', c: '#e11d48', tva: true  },
-  { n: 'Loyer / local',             i: '🏠', c: '#16a34a', tva: false },
+  { n: 'Loyer',                     i: '🏠', c: '#16a34a', tva: false },
   { n: 'Assurances',                i: '🛡', c: '#14b8a6', tva: false },
   { n: 'Charges sociales / AVS',    i: '🏛', c: '#8b5cf6', tva: false },
   { n: 'Décompte TVA',              i: '🧾', c: '#0f766e', tva: false },
@@ -18423,7 +18423,7 @@ const FOURN_SVG = {
   'Honoraires / fiduciaire':   '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   'Formation / documentation': '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
   'Frais de port / douane':    '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
-  'Loyer / local':             '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  'Loyer':             '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   'Assurances':                '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   'Charges sociales / AVS':    '<path d="M3 21h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 10h18L12 4z"/>',
   'Impôts / taxes':            '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="m9 14 6-6M9.5 8.5h.01M14.5 13.5h.01"/>',
@@ -18437,7 +18437,7 @@ function _fournSvg(nom) {
   return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 }
 // Anciennes catégories regroupées (« Produits / consommables » + « Matériel / outillage »)
-const FOURN_ALIAS = { 'Produits / consommables': 'Produits / matériel', 'Matériel / outillage': 'Produits / matériel', 'Matériel': 'Produits / matériel' };
+const FOURN_ALIAS = { 'Loyer / local': 'Loyer', 'Produits / consommables': 'Produits / matériel', 'Matériel / outillage': 'Produits / matériel', 'Matériel': 'Produits / matériel' };
 function _fournCat(nom) { nom = FOURN_ALIAS[nom] || nom; return FOURN_CATS.find(c => c.n === nom) || null; }
 function _fournIco(nom) { const c = _fournCat(nom); return c ? c.i : '📦'; }
 function _fournAvecTva(nom) { const c = _fournCat(nom); return c ? c.tva : true; }
@@ -18450,7 +18450,7 @@ const _FOURN_REGLES = [
   [/administration f.d.rale des contributions|d.compte (de la )?tva|\bestv\b|eidg.*steuerverwaltung|tdfn|dette fiscale nette/i, 'Décompte TVA'],
   [/imp.t|taxe|administration fiscale|tva administration|afc/i, 'Impôts / taxes'],
   [/fiduciaire|comptab|notaire|avocat|honoraire|conseil juridique/i, 'Honoraires / fiduciaire'],
-  [/loyer|r.gie|g.rance .*(local|d.p.t)|bail/i, 'Loyer / local'],
+  [/loyer|r.gie|g.rance .*(local|d.p.t)|bail/i, 'Loyer'],
   [/banque|postfinance|raiffeisen|\bubs\b|credit suisse|frais bancaire|transaction service fee|commission bancaire/i, 'Frais bancaires'],
   [/swisscom|sunrise|\bsalt\b|t.l.phone|t.l.com|\binternet\b|fibre optique|abonnement mobile/i, 'Téléphone / Internet'],
   [/infomaniak|domaine|h.bergement|hosting|nom de domaine|webflow|wix|ovh|godaddy/i, 'Sites web / domaines'],
@@ -20965,6 +20965,8 @@ function renderFournisseurs() {
   }
   const groups = {};
   items.forEach(f => { const k = f.secteur || 'À classer'; (groups[k] = groups[k] || []).push(f); });
+  // Le dossier Loyer reste toujours visible, même vide, pour y ranger les factures de loyer
+  if (!_fournCatFiltre && !((($('fourn-search') || {}).value || '').trim()) && !groups['Loyer']) groups['Loyer'] = [];
   const _totG = k => groups[k].reduce((s, f) => s + (parseFloat(f.montant) || 0), 0);
   const ordre = Object.keys(groups).sort((a, b) => {
     if (a === 'À classer') return -1;          // ce qui demande une action passe devant
