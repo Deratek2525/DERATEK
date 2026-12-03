@@ -1189,6 +1189,16 @@ function _numCorrespond(numero, q) {
 function _gsHide() { const b = $('global-search-results'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } const inp = $('global-search'); if (inp) inp.value = ''; }
 function globalSearch(q) { clearTimeout(_gsTimer); _gsTimer = setTimeout(function () { _globalSearchNow(q); }, 150); }
 function _gsOpenBon(b) {
+  // Bon dont la facture est payée : il n'est plus dans « Bons » mais dans « Facturation archivée ».
+  // On y va, on filtre sur son numéro, puis on ouvre directement sa fiche.
+  if (typeof _isBonFactArchived === 'function' && _isBonFactArchived(b)) {
+    showScreen('fact-archive');
+    const fa = $('fact-archive-search'); if (fa) fa.value = b.numero || '';
+    if (typeof renderFactArchive === 'function') renderFactArchive();
+    _gsHide();
+    if (typeof editBon === 'function') setTimeout(() => editBon(b.id), 60);
+    return;
+  }
   showScreen('bons');
   const st = b.statut || '';
   const filt = st === 'termine' ? 'termines' : (st === 'en-cours' ? 'en-cours' : 'actifs');
