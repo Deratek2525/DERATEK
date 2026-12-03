@@ -21595,7 +21595,7 @@ function _rappMoney(n) { return (Math.round((parseFloat(n) || 0) * 100) / 100).t
 
 function _rappRow(m, i) {
   const p = m.p, f = m.facture;
-  const paie = `<div style="flex:1;min-width:180px;">
+  const paie = `<div style="flex:1 1 380px;min-width:220px;">
       <div style="font-size:10px;color:var(--g400);text-transform:uppercase;font-weight:700;">Reçu ${p.date ? '· ' + fmtDate(p.date) : ''}</div>
       <div style="font-size:13px;font-weight:800;color:var(--navy);">${_rappMoney(p.montant)} CHF</div>
       <div style="font-size:11px;color:var(--g600);">${_escapeHtml(p.libelle || '')}${p.reference ? ' · réf. ' + _escapeHtml(p.reference) : ''}</div>
@@ -21618,13 +21618,14 @@ function _rappRow(m, i) {
   return `<div style="display:flex;gap:12px;align-items:center;background:${bg};border:1px solid ${bd};border-left:4px solid ${barre};border-radius:8px;padding:10px 14px;margin-bottom:6px;flex-wrap:wrap;">
     ${paie}
     <div style="font-size:16px;color:var(--g400);">→</div>
-    <div style="flex:1;min-width:180px;">
+    <div style="flex:0 0 270px;min-width:220px;margin-left:auto;text-align:right;padding:4px 12px;border-left:2px solid ${bd};">
       <div style="font-size:10px;color:var(--g400);text-transform:uppercase;font-weight:700;">Facture ${m.methode === 'montant-nom' ? '<span style="font-size:9px;font-weight:800;color:#fff;background:#b45309;border-radius:8px;padding:2px 7px;" title="Rapproché par montant exact + nom du client (pas de n° dans la communication)">MONTANT + NOM</span>' : '<span style="font-size:9px;font-weight:800;color:#fff;background:#0d9488;border-radius:8px;padding:2px 7px;">N° RECONNU</span>'}</div>
-      <div style="font-size:13px;font-weight:800;color:var(--navy);">${_escapeHtml(f.numero || '')} · ${_rappMoney(f.total)} CHF</div>
+      <div style="font-size:20px;font-weight:900;color:var(--navy);letter-spacing:.3px;line-height:1.25;margin-top:2px;">${_escapeHtml(f.numero || '')}</div>
+      <div style="font-size:14px;font-weight:800;color:#0f766e;">${_rappMoney(f.total)} CHF</div>
       <div style="font-size:11px;color:var(--g600);">${_escapeHtml(f.clientNom || '')}</div>
       ${ecartTxt}
     </div>
-    <div style="min-width:150px;text-align:right;">${action}</div>
+    <div style="min-width:160px;text-align:right;">${action}</div>
   </div>`;
 }
 
