@@ -21,6 +21,7 @@
   'nb-contrats': ['#d8b4fe', '<path d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z" /> <path d="M14.487 7.858A1 1 0 0 1 14 7V2" /> <path d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516" /> <path d="M8 18h1" />'],
   'nb-tva': ['#fde68a', '<line x1="19" x2="5" y1="5" y2="19" /> <circle cx="6.5" cy="6.5" r="2.5" /> <circle cx="17.5" cy="17.5" r="2.5" />'],
   'nb-stats': ['#86efac', '<path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" />'],
+  'nb-compta': ['#a5b4fc', '<rect width="16" height="20" x="4" y="2" rx="2" /> <line x1="8" x2="16" y1="6" y2="6" /> <line x1="16" x2="16" y1="14" y2="18" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" />'],
   };
   var st = document.createElement('style');
   st.textContent = 'html[data-style="cockpit"] .nav-btn .nav-ico{display:inline-flex;width:17px;height:17px;flex:none;align-items:center;justify-content:center;margin-right:2px;vertical-align:middle}' +

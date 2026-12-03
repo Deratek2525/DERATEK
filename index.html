@@ -14,8 +14,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DERATEK">
-<meta name="app-version" content="20261203rap">
-<link rel="stylesheet" href="./style.css?v=20261130imp">
+<meta name="app-version" content="20261203cpt">
+<link rel="stylesheet" href="./style.css?v=20261203cpt">
 </head>
 <body>
 
@@ -357,6 +357,7 @@
     <button id="nb-contrats" class="nav-btn" onclick="showScreen(&#39;contrats&#39;)">📜 <span>Contrats</span> <span id="nb-contrats-count" style="margin-left:4px;background:rgba(255,255,255,.22);border-radius:10px;padding:1px 7px;font-size:11px;font-weight:800;">0</span></button>
     <button id="nb-tva" class="nav-btn" onclick="showScreen(&#39;tva&#39;)">％ <span>TVA</span></button>
     <button id="nb-stats" class="nav-btn" onclick="showScreen(&#39;stats&#39;)">📈 <span>Statistiques</span></button>
+    <button id="nb-compta" class="nav-btn" onclick="showScreen(&#39;compta&#39;)">🧮 <span>Comptabilité</span></button>
     <div class="nav-right">
       <div class="nav-title">Rapport Nuisibles</div>
       <div class="nav-right-btns">
@@ -1286,6 +1287,17 @@
     </div>
   </div>
 
+  <!-- COMPTABILITÉ -->
+  <div id="screen-compta" class="screen">
+    <div class="page-hd">
+      <div>
+        <div class="page-title">Comptabilité</div>
+        <div class="page-sub">Entrées (relevés bancaires) − Sorties (Fournisseurs) = Résultat · Documents fiscaux</div>
+      </div>
+    </div>
+    <div class="page-body" id="compta-body"></div>
+  </div>
+
   <!-- TVA -->
   <div id="screen-tva" class="screen">
     <div class="page-hd">
@@ -1591,8 +1603,8 @@
 <script src="./logo.js?v=20261125sal"></script>
 <script src="./footer_prestations.js?v=20261125sal"></script>
 <script src="./config.js?v=20261125sal"></script>
-<script src="./app.js?v=20261203rap"></script>
-<script src="./icones.js?v=20261124ic2"></script>
+<script src="./app.js?v=20261203cpt"></script>
+<script src="./icones.js?v=20261203cpt"></script>
 <script src="./tablette.js?v=20261124tb3"></script>
 <script src="./dictee.js?v=20261124dc1"></script>
 <script src="./pdf.js?v=20261125sal"></script>

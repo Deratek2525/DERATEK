@@ -58,6 +58,8 @@ const TABLE_FIELDS = {
   } },
   fournisseurs:{ js2db: { dateDoc: 'date_doc', pdfPath: 'pdf_path', montantHt: 'montant_ht', tvaTaux: 'tva_taux', createdAt: 'created_at' } },
   releves:    { js2db: { pdfPath: 'pdf_path', dateImport: 'date_import', nbPaiements: 'nb_paiements', nbReconnus: 'nb_reconnus', createdAt: 'created_at' } },
+  compta_mois: { js2db: {} },
+  documents_fiscaux: { js2db: { pdfPath: 'pdf_path', fileName: 'file_name', dateDoc: 'date_doc' } },
   contrats:   { js2db: {
     clientId: 'client_id', clientNom: 'client_nom',
     dateSignature: 'date_signature', filePath: 'file_path', fileName: 'file_name', fileType: 'file_type',
@@ -94,6 +96,7 @@ const DATE_COLS = {
   bons:         new Set(['date_bon', 'date_intervention', 'date_fin_intervention']),
   diagnostics:  new Set(['date_doc']),
   releves:      new Set(['date_import']),
+  documents_fiscaux: new Set(['date_doc']),
   contrats:     new Set(['date_signature', 'echeance', 'date_debut', 'date_acceptation', 'date_envoi']),
 };
 // Filet de securite : toute colonne qui s'appelle « date », « date_xxx » ou
@@ -146,15 +149,15 @@ function toJs(table, row) {
 }
 
 const DB = {
-  _cache:      { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [], releves: [] },
-  _lastSync:   { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [], releves: [] },
+  _cache:      { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [], releves: [], compta_mois: [], documents_fiscaux: [] },
+  _lastSync:   { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [], releves: [], compta_mois: [], documents_fiscaux: [] },
   _pending:    new Set(),
   _processing: false,
   _notifyOnSync: {},   // ex. { rapports: '✓ Rapport enregistré dans le cloud' } → toast vert après succès réel
   // Ordre IMPORTANT : tables sans dépendance FK d'abord, puis tables dépendantes
   // clients, locataires (qui dépendent de clients), rapports/intervs (qui dépendent de clients),
   // bons (qui dépendent de clients ET de locataires), documents (devis/factures)
-  _syncOrder:  ['techs', 'prestations', 'clients', 'locataires', 'rapports', 'intervs', 'bons', 'documents', 'diagnostics', 'fournisseurs', 'contrats', 'releves'],
+  _syncOrder:  ['techs', 'prestations', 'clients', 'locataires', 'rapports', 'intervs', 'bons', 'documents', 'diagnostics', 'fournisseurs', 'contrats', 'releves', 'compta_mois', 'documents_fiscaux'],
 
   get techs()       { return this._cache.techs; },
   set techs(v)      { this._cache.techs = v;      this._queue('techs'); },
@@ -180,6 +183,10 @@ const DB = {
   set contrats(v)   { this._cache.contrats = v;    this._queue('contrats'); },
   get releves()     { return this._cache.releves; },
   set releves(v)    { this._cache.releves = v;     this._queue('releves'); },
+  get compta_mois() { return this._cache.compta_mois; },
+  set compta_mois(v){ this._cache.compta_mois = v; this._queue('compta_mois'); },
+  get documents_fiscaux() { return this._cache.documents_fiscaux; },
+  set documents_fiscaux(v){ this._cache.documents_fiscaux = v; this._queue('documents_fiscaux'); },
 
   _queue(table) {
     // les noms de clients/bons/documents alimentent la fusion des variantes de gérance
@@ -210,7 +217,7 @@ const DB = {
 
   async loadAll() {
     if (!sb) return;
-    const tables = ['clients', 'locataires', 'bons', 'rapports', 'techs', 'intervs', 'documents', 'prestations', 'diagnostics', 'fournisseurs', 'contrats', 'releves'];
+    const tables = ['clients', 'locataires', 'bons', 'rapports', 'techs', 'intervs', 'documents', 'prestations', 'diagnostics', 'fournisseurs', 'contrats', 'releves', 'compta_mois', 'documents_fiscaux'];
     for (const t of tables) {
       try {
         const { data, error } = await sb.from(t).select('*');
@@ -306,8 +313,8 @@ const DB = {
   },
 
   _resetCache() {
-    this._cache    = { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [] };
-    this._lastSync = { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [] };
+    this._cache    = { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [], releves: [], compta_mois: [], documents_fiscaux: [] };
+    this._lastSync = { techs: [], clients: [], rapports: [], intervs: [], locataires: [], bons: [], documents: [], prestations: [], diagnostics: [], fournisseurs: [], contrats: [], releves: [], compta_mois: [], documents_fiscaux: [] };
     this._pending  = new Set();
     this._processing = false;
   }
@@ -603,6 +610,7 @@ function showScreen(name) {
   if (name === 'rapprochement') renderRapprochement();
   if (name === 'tva')          renderTVA();
   if (name === 'stats')        renderStats();
+  if (name === 'compta')       renderCompta();
   if (name === 'rapport-edit' && typeof _richifyReportFields === 'function') setTimeout(() => { _richifyReportFields(); if (typeof _rapPdfLive === 'function') _rapPdfLive(); }, 0);
   window.scrollTo(0, 0);
 }
@@ -21699,4 +21707,144 @@ function renderRappResults() {
 
   box.innerHTML = html;
   _rappUpdateTotalInfo();
+}
+
+// ============================================================
+// COMPTABILITÉ — Entrées (relevés bancaires) − Sorties (Fournisseurs) + Documents fiscaux
+// ============================================================
+const COMPTA_MOIS_NOMS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const FISC_CATS = ['Encaissements / relevés', 'TVA', 'AVS / LPP / charges sociales', 'Impôts', 'Bouclement / fiduciaire', 'Assurances', 'Autre'];
+let _comptaAnnee = String(new Date().getFullYear());
+let _fiscCat = FISC_CATS[0];
+function _cm(x) { return (Math.round((parseFloat(x) || 0) * 100) / 100).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function comptaSetAnnee(a) { _comptaAnnee = a; renderCompta(); }
+
+function renderCompta() {
+  updateNavCounts();
+  const box = $('compta-body'); if (!box) return;
+  const an = parseInt(_comptaAnnee, 10);
+  const annees = new Set([String(new Date().getFullYear())]);
+  (DB.compta_mois || []).forEach(r => annees.add(String(r.annee)));
+  (DB.fournisseurs || []).forEach(f => { if (f.dateDoc) annees.add(String(f.dateDoc).slice(0, 4)); });
+  const lignes = [];
+  let totE = 0, totS = 0, nbMoisE = 0, totC = 0;
+  for (let m = 1; m <= 12; m++) {
+    const r = (DB.compta_mois || []).find(x => +x.annee === an && +x.mois === m);
+    const pref = an + '-' + String(m).padStart(2, '0');
+    const sorties = (DB.fournisseurs || []).filter(f => String(f.dateDoc || '').slice(0, 7) === pref);
+    const S = sorties.reduce((a, f) => a + (parseFloat(f.montant) || 0), 0);
+    const E = r ? (parseFloat(r.encaisse) || 0) : null;
+    if (E !== null) { totE += E; nbMoisE++; totC += parseFloat(r.credits) || E; }
+    totS += S;
+    lignes.push({ m, r, E, S, nS: sorties.length });
+  }
+  const res = totE - totS;
+  const maxV = Math.max(1, ...lignes.map(l => Math.max(l.E || 0, l.S)));
+  const fiscs = (DB.documents_fiscaux || []).filter(d => String(d.annee || '') === String(an))
+    .sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || String(b.dateDoc || '').localeCompare(String(a.dateDoc || '')));
+  box.innerHTML = `
+    <div class="cp-yrs">${[...annees].sort().map(a => `<button class="${a === _comptaAnnee ? 'on' : ''}" onclick="comptaSetAnnee('${a}')">${a}</button>`).join('')}</div>
+    <div class="cp-kpi">
+      <div class="k e"><span>Entrées encaissées</span><b>${_cm(totE)}</b><i>CHF · ${nbMoisE} mois de relevés${totC && Math.abs(totC - totE) > 0.004 ? ' · crédits bancaires ' + _cm(totC) + ' dont ' + _cm(totC - totE) + ' hors clients' : ''}</i></div>
+      <div class="k s"><span>Sorties (dépenses)</span><b>${_cm(totS)}</b><i>CHF · factures, tickets, salaires, charges</i></div>
+      <div class="k r ${res < 0 ? 'neg' : ''}"><span>Résultat (entrées − sorties)</span><b>${_cm(res)}</b><i>CHF${totE ? ' · marge ' + Math.round(res / totE * 100) + ' %' : ''}</i></div>
+    </div>
+    <div class="cp-card">
+      <div class="cp-hd"><b>Mois par mois</b><span>Entrées = argent reçu sur le compte (relevés PostFinance) · Sorties = rubrique Fournisseurs, par date de la pièce</span></div>
+      <table class="cp-tbl">
+        <thead><tr><th>Mois</th><th class="r">Entrées</th><th class="r">Sorties</th><th class="r">Résultat</th><th style="width:34%"></th></tr></thead>
+        <tbody>${lignes.map(l => {
+          const R = (l.E || 0) - l.S;
+          return `<tr>
+            <td><b>${COMPTA_MOIS_NOMS[l.m - 1]}</b>${l.r && l.r.note ? `<div class="mut" title="${_escapeHtml(l.r.note)}">${_escapeHtml(String(l.r.note).slice(0, 70))}</div>` : ''}</td>
+            <td class="r num"><button class="cp-ed" onclick="comptaEditMois(${an},${l.m})" title="Modifier le montant encaissé de ce mois">${l.E === null ? '<span class="mut">+ saisir</span>' : _cm(l.E)}</button></td>
+            <td class="r num">${l.S ? _cm(l.S) : '<span class="mut">—</span>'}${l.nS ? `<div class="mut">${l.nS} pièce${l.nS > 1 ? 's' : ''}</div>` : ''}</td>
+            <td class="r num ${l.E === null ? 'mut' : (R < 0 ? 'neg' : 'pos')}">${l.E === null ? '—' : _cm(R)}</td>
+            <td><div class="cp-bar"><i class="e" style="width:${((l.E || 0) / maxV * 100).toFixed(1)}%"></i></div><div class="cp-bar"><i class="s" style="width:${(l.S / maxV * 100).toFixed(1)}%"></i></div></td>
+          </tr>`; }).join('')}</tbody>
+        <tfoot><tr><td>Total ${an}</td><td class="r num">${_cm(totE)}</td><td class="r num">${_cm(totS)}</td><td class="r num ${res < 0 ? 'neg' : 'pos'}">${_cm(res)}</td><td><span class="cp-lg"><i class="e"></i>Entrées <i class="s"></i>Sorties</span></td></tr></tfoot>
+      </table>
+      <div class="cp-note">Montants TTC. Résultat de gestion indicatif : le bénéfice officiel (amortissements, véhicule, bouclement) reste établi par votre fiduciaire.</div>
+    </div>
+    <div class="cp-card">
+      <div class="cp-hd"><b>📁 Documents fiscaux ${an}</b><span>Relevés d'encaissements, décomptes TVA, AVS/LPP, impôts, bouclement…</span></div>
+      <div class="cp-up" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="fiscDrop(event)">
+        <select class="form-input" id="fisc-cat" onchange="_fiscCat=this.value">${FISC_CATS.map(c => `<option ${c === _fiscCat ? 'selected' : ''}>${c}</option>`).join('')}</select>
+        <button class="btn btn-navy btn-sm" onclick="document.getElementById('fisc-file').click()">⬆ Ajouter un document</button>
+        <span class="mut">ou glissez un PDF ici</span>
+        <input type="file" id="fisc-file" accept="application/pdf,image/*" multiple style="display:none" onchange="fiscFichiers(this.files);this.value=''">
+      </div>
+      ${fiscs.length ? `<table class="cp-tbl fisc"><tbody>${fiscs.map(d => `<tr>
+          <td style="width:28px">📄</td>
+          <td><b>${_escapeHtml(d.titre || d.fileName || 'Document')}</b><div class="mut">${_escapeHtml(d.categorie || '')}${d.dateDoc ? ' · ' + fmtDate(d.dateDoc) : ''}</div></td>
+          <td class="r" style="white-space:nowrap">
+            <button class="btn btn-ghost btn-sm" onclick="fiscVoir('${d.id}')">👁 Voir</button>
+            <button class="btn btn-ghost btn-sm" onclick="fiscImprimer('${d.id}')">🖨 Imprimer</button>
+            <button class="btn btn-ghost btn-sm" onclick="fiscRenommer('${d.id}')" title="Renommer">✏️</button>
+            <button class="btn btn-ghost btn-sm" onclick="fiscSupprimer('${d.id}')" title="Supprimer">🗑</button>
+          </td></tr>`).join('')}</tbody></table>`
+        : '<div class="mut" style="padding:10px 4px">Aucun document pour cette année.</div>'}
+    </div>`;
+}
+function comptaEditMois(an, m) {
+  const liste = DB.compta_mois || [];
+  let r = liste.find(x => +x.annee === an && +x.mois === m);
+  const v = prompt('Montant encaissé de clients en ' + COMPTA_MOIS_NOMS[m - 1] + ' ' + an + ' (CHF)\n(selon le relevé bancaire, sans virements internes ni remboursements)', r ? r.encaisse : '');
+  if (v === null) return;
+  const n = parseFloat(String(v).replace(/[’'\s]/g, '').replace(',', '.'));
+  if (String(v).trim() === '') { if (r && confirm('Effacer le montant de ce mois ?')) { DB.compta_mois = liste.filter(x => x !== r); renderCompta(); } return; }
+  if (isNaN(n)) { toast('Montant invalide', '#e63946'); return; }
+  if (!r) { r = { id: an + '-' + String(m).padStart(2, '0'), annee: an, mois: m, credits: n, exclu: 0, nb: 0, note: 'saisi à la main' }; liste.push(r); }
+  r.encaisse = n;
+  DB.compta_mois = liste;
+  renderCompta();
+  toast('✓ ' + COMPTA_MOIS_NOMS[m - 1] + ' : ' + _cm(n) + ' CHF', '#2d9e6b');
+}
+function fiscDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('drag'); fiscFichiers(e.dataTransfer.files); }
+async function fiscFichiers(files) {
+  const fs = Array.from(files || []); if (!fs.length) return;
+  if (!sb) { toast('Connexion indisponible', '#e63946'); return; }
+  let uid = '';
+  try { const { data: { session } } = await sb.auth.getSession(); uid = session ? session.user.id : ''; } catch (e) {}
+  if (!uid) { toast('Session expirée — reconnectez-vous', '#e63946'); return; }
+  const liste = DB.documents_fiscaux || [];
+  for (const f of fs) {
+    const id = newId();
+    const path = `${uid}/${id}-${String(f.name || 'document').replace(/[^\w.-]+/g, '_')}`;
+    toast('⬆ Envoi de ' + f.name + '…', '#1a2744');
+    const { error } = await sb.storage.from('documents-fiscaux').upload(path, f, { contentType: f.type || 'application/pdf', upsert: true });
+    if (error) { toast('Envoi impossible : ' + error.message, '#e63946'); continue; }
+    liste.push({ id, titre: String(f.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim(), categorie: _fiscCat,
+                 annee: parseInt(_comptaAnnee, 10), dateDoc: today(), pdfPath: path, fileName: f.name, notes: '' });
+  }
+  DB.documents_fiscaux = liste;
+  renderCompta();
+  toast('✓ Document(s) ajouté(s)', '#2d9e6b');
+}
+async function _fiscBlob(id) {
+  const d = (DB.documents_fiscaux || []).find(x => x.id === id); if (!d || !d.pdfPath) throw new Error('document introuvable');
+  const { data, error } = await _sbLienSigne('documents-fiscaux', d.pdfPath);
+  if (error || !data) throw new Error((error && error.message) || 'lien');
+  return { d, url: data.signedUrl };
+}
+async function fiscVoir(id) { try { const { url } = await _fiscBlob(id); window.open(url, '_blank'); } catch (e) { toast('Ouverture impossible : ' + e.message, '#e63946'); } }
+async function fiscImprimer(id) {
+  try {
+    const { d, url } = await _fiscBlob(id);
+    const blob = await (await fetch(url)).blob();
+    if (/pdf/i.test(blob.type) || /\.pdf$/i.test(d.pdfPath)) _imprimerBlobPdf(new Blob([blob], { type: 'application/pdf' }));
+    else window.open(url, '_blank');
+  } catch (e) { toast('Impression impossible : ' + e.message, '#e63946'); }
+}
+function fiscRenommer(id) {
+  const liste = DB.documents_fiscaux || []; const d = liste.find(x => x.id === id); if (!d) return;
+  const t = prompt('Nom du document', d.titre || ''); if (t === null) return;
+  d.titre = t.trim(); DB.documents_fiscaux = liste; renderCompta();
+}
+function fiscSupprimer(id) {
+  const d = (DB.documents_fiscaux || []).find(x => x.id === id); if (!d) return;
+  if (!confirm('Supprimer « ' + (d.titre || d.fileName || 'ce document') + ' » ?\nLe fichier sera aussi supprimé du cloud.')) return;
+  if (d.pdfPath && sb) { try { sb.storage.from('documents-fiscaux').remove([d.pdfPath]); } catch (e) {} }
+  DB.documents_fiscaux = (DB.documents_fiscaux || []).filter(x => x.id !== id);
+  renderCompta();
 }
