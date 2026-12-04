@@ -232,29 +232,6 @@ const DB = {
     }
   },
 
-  // Recharge des tables depuis Supabase (dépenses ajoutées depuis la tablette, le téléphone
-  // ou un autre ordinateur). Ne touche jamais une table qui a une saisie locale pas encore envoyée.
-  async refresh(tables) {
-    if (!sb) return false;
-    let changed = false;
-    for (const t of tables) {
-      if (this._pending.has(t)) continue;
-      try {
-        const { data, error } = await sb.from(t).select('*');
-        if (error) { console.warn('Refresh', t, error); continue; }
-        if (this._pending.has(t)) continue;
-        if (JSON.stringify(this._cache[t]) !== JSON.stringify(this._lastSync[t])) continue;
-        const fresh = (data || []).map(r => toJs(t, r));
-        const sig = a => JSON.stringify([...a].sort((x, y) => String(x.id).localeCompare(String(y.id))));
-        if (sig(fresh) === sig(this._cache[t])) continue;
-        this._cache[t] = fresh;
-        this._lastSync[t] = JSON.parse(JSON.stringify(fresh));
-        changed = true;
-      } catch (err) { console.warn('Refresh error', t, err); }
-    }
-    return changed;
-  },
-
   async _sync(table) {
     if (!sb) return;
     let _syncFailed = false;
@@ -633,7 +610,7 @@ function showScreen(name) {
   if (name === 'rapprochement') renderRapprochement();
   if (name === 'tva')          renderTVA();
   if (name === 'stats')        renderStats();
-  if (name === 'compta')       { renderCompta(); _comptaRafraichir(); }
+  if (name === 'compta')       renderCompta();
   if (name === 'rapport-edit' && typeof _richifyReportFields === 'function') setTimeout(() => { _richifyReportFields(); if (typeof _rapPdfLive === 'function') _rapPdfLive(); }, 0);
   window.scrollTo(0, 0);
 }
@@ -8920,7 +8897,7 @@ function renderBonCardCockpit(b, sansGerance) {
               : _bonRapLabel(b) + ' — cliquer pour ouvrir ou marquer transmis';
             return `<button class="btn ${cls} ck-b-b" onclick="openBonRapMenu('${b.id}', this)" data-tip="${tip}" aria-label="${tip}">${CK_ICO.rapport}${re.etat === 'transmis' ? '<span class="ck-b-pt tr"></span>' : re.etat === 'fait' ? '<span class="ck-b-pt ok"></span>' : ''}</button>`;
           })()}
-          ${bt(`createDevisFromBon('${b.id}')`, CK_ICO.devis, aDevis ? 'Devis rattaché à ce bon — en créer un autre' : 'Créer un devis depuis ce bon', aDevis ? 'ico-devis' : 'btn-ghost')}
+          ${bt(`bonOuvrirDevis('${b.id}')`, CK_ICO.devis, aDevis ? 'Ouvrir le devis rattaché à ce bon' : 'Créer un devis depuis ce bon', aDevis ? 'ico-devis' : 'btn-ghost')}
           ${bt(`createFactureFromBon('${b.id}')`, CK_ICO.facture, aFact ? 'Facture rattachée à ce bon — en créer une autre' : 'Créer une facture depuis ce bon', (aFact || statut === 'a-facturer') ? 'ico-fact' : 'btn-ghost')}
           ${bt(`bonEcrireEmail('${b.id}')`, CK_ICO.mail, (b.gerantEmail ? 'Écrire à ' + _escapeHtml(b.gerantEmail) : 'Écrire un e-mail à la gérance'), b.gerantEmail ? 'ico-mail' : 'btn-ghost')}
           ${bt(`editBon('${b.id}')`, CK_ICO.ouvrir, 'Ouvrir la fiche complète du bon', 'btn-navy')}
@@ -10189,6 +10166,15 @@ function createDocFromBon(bonId, type) {
 }
 // Raccourcis depuis un bon
 function createDevisFromBon(bonId)   { createDocFromBon(bonId, 'devis'); }
+// Bouton « Devis » du bon : s'il existe déjà un devis rattaché, on OUVRE ce devis complet
+// (au lieu d'en créer un nouveau à moitié rempli). Sinon on en crée un depuis le bon.
+function bonOuvrirDevis(bonId) {
+  const devis = (DB.documents || []).filter(d => (d.type || 'devis') === 'devis' && d.bonId === bonId)
+    .sort((x, y) => String(y.dateDoc || '').localeCompare(String(x.dateDoc || '')));
+  if (!devis.length) { createDevisFromBon(bonId); return; }
+  editDoc(devis[0].id);
+  if (devis.length > 1) toast(devis.length + ' devis rattachés à ce bon — ouverture du plus récent (' + (devis[0].numero || '') + ')', '#1d3557');
+}
 // Facture depuis un bon : si un devis (accepté de préférence) est lié à ce bon,
 // la facture REPREND le devis (lignes + montants) au lieu de repartir d'une facture vierge.
 function createFactureFromBon(bonId) {
@@ -21746,23 +21732,6 @@ let _comptaAnnee = String(new Date().getFullYear());
 let _fiscCat = FISC_CATS[0];
 function _cm(x) { return (Math.round((parseFloat(x) || 0) * 100) / 100).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function comptaSetAnnee(a) { _comptaAnnee = a; renderCompta(); }
-// Recharge les dépenses (Fournisseurs), les encaissements et les documents fiscaux
-// depuis Supabase, puis réaffiche l'onglet s'il est toujours ouvert.
-let _comptaRefreshEnCours = false;
-async function _comptaRafraichir() {
-  if (_comptaRefreshEnCours || typeof DB.refresh !== 'function') return;
-  _comptaRefreshEnCours = true;
-  try {
-    const ch = await DB.refresh(['fournisseurs', 'compta_mois', 'documents_fiscaux']);
-    const ecran = $('screen-compta');
-    if (ch && ecran && ecran.classList.contains('active')) renderCompta();
-  } finally { _comptaRefreshEnCours = false; }
-}
-// Quand on revient sur l'application (autre onglet, autre fenêtre, réveil de l'ordinateur)
-document.addEventListener('visibilitychange', () => {
-  const ecran = $('screen-compta');
-  if (document.visibilityState === 'visible' && ecran && ecran.classList.contains('active')) _comptaRafraichir();
-});
 
 function renderCompta() {
   updateNavCounts();
