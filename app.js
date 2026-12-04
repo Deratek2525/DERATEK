@@ -6067,7 +6067,7 @@ function ficheBonRefresh(complet) {
       <button class="btn btn-ghost btn-sm" onclick="openBonPieces('${b.id}')">📎 Pièces jointes${pj.length ? ' (' + pj.length + ')' : ''}</button>
       <button class="btn btn-ghost btn-sm" onclick="openBonPlanning('${b.id}')">📅 Planifier</button>
       <button class="btn btn-ghost btn-sm" onclick="createRapportFromBon('${b.id}')">📋 Rapport</button>
-      <button class="btn btn-ghost btn-sm" onclick="createDevisFromBon('${b.id}')">💰 Devis</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-fiche-bon'); bonOuvrirDevis('${b.id}')">💰 Devis</button>
       <button class="btn btn-ghost btn-sm" onclick="createFactureFromBon('${b.id}')">🧾 Facture</button>
       <button class="btn btn-red btn-sm" onclick="closeModal('modal-fiche-bon'); confirmDeleteBon('${b.id}','${String(b.numero || b.id).replace(/'/g, "\\'")}')">🗑 Supprimer</button>
     </div>`;
@@ -9077,7 +9077,7 @@ function renderBonCard(b, solid, opts) {
                 </select>
                 <button class="btn btn-sm" onclick="bonToggleRapFait('${b.id}')" title="${fait ? 'Rapport fait — cliquer pour décocher' : 'Marquer le rapport comme fait'}" style="font-weight:700;padding:6px 9px;border:1.5px solid ${fait ? '#16a34a' : '#d1d5db'};background:${fait ? '#dcfce7' : '#fff'};color:${fait ? '#166534' : '#9ca3af'};">${fait ? '✅' : '☐'}</button>`;
                 })()}
-                <button class="btn ${statut==='a-facturer'?'btn-navy':'btn-ghost'} btn-sm" onclick="createDevisFromBon('${b.id}')" title="Créer un devis depuis ce bon">📝 Devis</button>
+                <button class="btn ${statut==='a-facturer'?'btn-navy':'btn-ghost'} btn-sm" onclick="bonOuvrirDevis('${b.id}')" title="Ouvrir le devis du bon (ou en créer un s'il n'y en a pas)">📝 Devis</button>
                 ${(() => {
                   const _dv = (DB.documents||[]).filter(d => (d.type||'devis')==='devis' && d.bonId===b.id && !_docIsArchive(d) && !_isRappelDoc(d) && !_isDevisArchivedWithFacture(d));
                   const _dva = _dv.find(d => d.statut==='accepte') || _dv[0];
