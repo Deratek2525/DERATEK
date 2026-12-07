@@ -88,6 +88,7 @@
     '.mj-kv span{color:#374151}.mj-kv b{color:#0d1b3e;white-space:nowrap}',
     '.mj-vide{text-align:center;padding:36px 16px;color:#6b7280;font-size:15px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px #e8eaf0}',
     '#screen-tickets .tk-z{padding:18px 22px}',
+    '.mj-sel{font:700 14px/1.2 inherit;border:1.5px solid #d4d8e1;border-radius:11px;padding:11px 12px;min-height:44px;cursor:pointer}',
     '.mj-nt{background:#f8f7ff;border:1px solid #e4e0fb;border-radius:11px;padding:9px 12px;font-size:13.5px;color:#374151;white-space:pre-wrap;cursor:pointer}.mj-nt b{display:block;font-size:11.5px;color:#6d28d9;margin-bottom:3px}',
   ].join('\n');
   document.head.appendChild(css);
@@ -200,6 +201,21 @@
   function esc(s) { return (typeof _escapeHtml === 'function') ? _escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s); }
   function minutes(h) { var m = String(h || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
 
+  // Volet « statut du bon » : en cours ou terminé (le même statut que sur l'ordinateur)
+  function selStatut(b) {
+    var st = b.statut || '';
+    var col = st === 'termine' ? ['#dcfce7', '#16a34a', '#166534'] : st === 'en-cours' ? ['#fff7ed', '#fb923c', '#9a3412'] : ['#fff', '#d4d8e1', '#1a2744'];
+    return '<select class="mj-sel" style="background:' + col[0] + ';border-color:' + col[1] + ';color:' + col[2] + '" onchange="mjStatut(\'' + b.id + '\', this.value)" title="Statut du bon">' +
+      (st !== 'en-cours' && st !== 'termine' ? '<option value="" selected>Statut du bon…</option>' : '') +
+      '<option value="en-cours"' + (st === 'en-cours' ? ' selected' : '') + '>⏳ Bon en cours</option>' +
+      '<option value="termine"' + (st === 'termine' ? ' selected' : '') + '>✅ Bon terminé</option></select>';
+  }
+  window.mjStatut = function (bonId, v) {
+    if (!v) return;
+    try { updateBonStatut(bonId, v); } catch (e) {}
+    renderMaJournee();
+  };
+
   window.renderMaJournee = function () {
     var box = document.getElementById('mj-corps'); if (!box) return;
     var j = today();
@@ -253,7 +269,7 @@
           '<span class="mj-st" style="background:' + ec[0] + ';color:' + ec[1] + '">' + etiq + '</span></div>' +
           '<div class="mj-flow">' + fl + '</div>' +
           (e.texte ? '<div class="mj-nt" onclick="mjNote(\'' + b.id + '\')"><b>Note interne</b>' + esc(e.texte.length > 220 ? e.texte.slice(0, 220) + '…' : e.texte) + '</div>' : '') +
-          '<div class="mj-bs">' + act + appel + voir + '</div>';
+          '<div class="mj-bs">' + selStatut(b) + act + appel + voir + '</div>';
       } else {
         corps = '<div class="mj-hd"><div><b>' + esc(iv.clientNom || '') + '</b><span>' + esc(adr) + '</span><small class="na">Aucun bon lié à ce rendez-vous</small></div></div>' +
           (lien ? '<div class="mj-bs"><a class="mj-b" href="' + lien + '" target="_blank" rel="noopener">' + svg('navigation', '#2563eb', 17) + 'Itinéraire</a></div>' : '');
