@@ -2914,7 +2914,7 @@ function confirmDeleteRapport(id) {
 function populateTechSelect(sel, selected) {
   if (!sel) return;
   const selNom = _techNom(selected);
-  sel.innerHTML = DB.techs.map(t => {
+  sel.innerHTML = `<option value=""${selNom ? '' : ' selected'}>— Aucun technicien —</option>` + DB.techs.map(t => {
     const nom = _techNom(t), titre = _techTitre(t);
     const label = titre ? `${nom} — ${titre}` : nom;
     return `<option value="${nom.replace(/"/g, '&quot;')}"${nom === selNom ? ' selected' : ''}>${label}</option>`;
@@ -2932,7 +2932,7 @@ function resetRapportForm() {
   state.produits = []; state.photos = [null,null,null,null,null,null];
   const newId = genId();
   $('r-id').value = newId; $('r-date').value = today();
-  populateTechSelect($('r-tech'), DB.techs[0] || '');
+  populateTechSelect($('r-tech'), '');   // plus de technicien par défaut sur les nouveaux rapports
   populateClientSelectRapport('');
   ['r-contact','r-tel','r-email','r-adresse','r-npa','r-ville','r-localisation',
    'r-description','r-origine','r-contraintes','r-produits','r-precautions',
@@ -3636,6 +3636,7 @@ function updatePDF() {
   st('pdf-id',    $('r-id').value);
   st('pdf-date',  fmtDate($('r-date').value));
   st('pdf-tech',  $('r-tech').value);
+  { const _pt = $('pdf-tech'); if (_pt && _pt.parentElement) _pt.parentElement.style.display = $('r-tech').value ? '' : 'none'; }
   st('pdf-client', clientNom === '-- Sélectionner un client --' ? '—' : clientNom);
   const adr = $('r-adresse').value, npa = $('r-npa').value, ville = $('r-ville').value;
   st('pdf-adresse', adr ? adr + (npa?' '+npa:'') + (ville?' '+ville:'') : '—');
