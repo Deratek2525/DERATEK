@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DERATEK">
-<meta name="app-version" content="20261207tc">
+<meta name="app-version" content="20261207tc2">
 <link rel="stylesheet" href="./style.css?v=20261203cp2">
 </head>
 <body>
@@ -628,7 +628,7 @@
               <div class="form-group"><label class="form-label">Date *</label><input class="form-input" id="r-date" type="date" onchange="updatePDF()"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">Technicien *</label>
+              <div class="form-group" style="display:none"><label class="form-label">Technicien</label>
                 <div style="display:flex;gap:6px;">
                   <select class="form-input" id="r-tech" onchange="updatePDF()" style="flex:1;"></select>
                   <button class="btn btn-ghost btn-sm" onclick="openTechModal()" title="Gérer">⚙️</button>
@@ -1142,7 +1142,7 @@
           <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:6px;border-bottom:1px solid var(--g200);padding-bottom:4px;">RAPPORT D'INTERVENTION</div>
           <div class="pdf-row"><span class="pdf-key">N° rapport</span><span class="pdf-val" id="pdf-id">—</span></div>
           <div class="pdf-row"><span class="pdf-key">Date</span><span class="pdf-val" id="pdf-date">—</span></div>
-          <div class="pdf-row"><span class="pdf-key">Technicien</span><span class="pdf-val" id="pdf-tech">—</span></div>
+          <div class="pdf-row" style="display:none"><span class="pdf-key">Technicien</span><span class="pdf-val" id="pdf-tech">—</span></div>
           <div class="pdf-stitle">Client</div>
           <div id="pdf-client" style="font-weight:700;font-size:11px;">—</div>
           <div id="pdf-bon-commande-prev" style="font-size:10px;color:var(--navy);display:none;"></div>
@@ -1603,10 +1603,10 @@
 <script src="./logo.js?v=20261125sal"></script>
 <script src="./footer_prestations.js?v=20261125sal"></script>
 <script src="./config.js?v=20261125sal"></script>
-<script src="./app.js?v=20261207tc"></script>
+<script src="./app.js?v=20261207tc2"></script>
 <script src="./icones.js?v=20261203cpt"></script>
 <script src="./tablette.js?v=20261124tb3"></script>
 <script src="./dictee.js?v=20261124dc1"></script>
-<script src="./pdf.js?v=20261207tc"></script>
+<script src="./pdf.js?v=20261207tc2"></script>
 
 </body></html>

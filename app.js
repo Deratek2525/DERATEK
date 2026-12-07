@@ -3382,7 +3382,7 @@ function saveRapport(statut) {
   const clientNom = client ? client.nom : '';
   const r = {
     id: $('r-id').value, clientId, clientNom, clientEmail: $('r-email').value,
-    date: $('r-date').value, tech: $('r-tech').value,
+    date: $('r-date').value, tech: '',   // le technicien n'apparaît plus sur les rapports
     contact: _composeRapContact(($('r-contact-role')||{}).value || '', $('r-contact').value), tel: $('r-tel').value, email: $('r-email').value,
     adresse: $('r-adresse').value, npa: $('r-npa').value, ville: $('r-ville').value,
     localisation: $('r-localisation').value, batiment: $('r-batiment').value, noint: $('r-noint').value,
@@ -3636,7 +3636,7 @@ function updatePDF() {
   st('pdf-id',    $('r-id').value);
   st('pdf-date',  fmtDate($('r-date').value));
   st('pdf-tech',  $('r-tech').value);
-  { const _pt = $('pdf-tech'); if (_pt && _pt.parentElement) _pt.parentElement.style.display = $('r-tech').value ? '' : 'none'; }
+  { const _pt = $('pdf-tech'); if (_pt && _pt.parentElement) _pt.parentElement.style.display = 'none'; }
   st('pdf-client', clientNom === '-- Sélectionner un client --' ? '—' : clientNom);
   const adr = $('r-adresse').value, npa = $('r-npa').value, ville = $('r-ville').value;
   st('pdf-adresse', adr ? adr + (npa?' '+npa:'') + (ville?' '+ville:'') : '—');
