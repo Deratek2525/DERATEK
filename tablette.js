@@ -148,20 +148,26 @@
     var faits = [true, !!(h.route || h.place || h.fin), !!(h.place || h.fin), !!h.fin, r === 'fait' || r === 'transmis', r === 'transmis' || (b.statut || '') === 'termine'];
     if (faits[4]) { faits[1] = faits[2] = faits[3] = true; }
     var cur = faits.indexOf(false); if (cur < 0) cur = 6;
-    return { faits: faits, cur: cur, heures: [ '', h.route, h.place, h.fin, '', '' ], rap: r };
+    // Passage fait mais il faut revenir (plusieurs passages sur un même bon)
+    var retour = !!c[cleJour('retour')] && !faits[4];
+    var nPass = 0; try { nPass = _bonDatesInterv(b).length; } catch (e) {}
+    return { faits: faits, cur: cur, heures: [ '', h.route, h.place, h.fin, '', '' ], rap: r, retour: retour, nPass: nPass };
   }
   window.mjEtape = function (bonId, k) {
     var bons = DB.bons, b = (bons || []).find(function (x) { return x.id === bonId; });
     if (!b) return;
     var d = _bonNoteData(b), c = Object.assign({}, d.chrono || {});
+    if (k === 'retour') c[cleJour('fin')] = c[cleJour('fin')] || hhmm();
+    if (k === 'fin') delete c[cleJour('retour')];
     c[cleJour(k)] = hhmm();
     _bonNoteSetCle(b, 'chrono', c);
     DB.bons = bons;
-    if (k === 'fin' && typeof bonAddDateEffectuee === 'function' && _bonDatesInterv(b).indexOf(today()) < 0) {
+    if ((k === 'fin' || k === 'retour') && typeof bonAddDateEffectuee === 'function' && _bonDatesInterv(b).indexOf(today()) < 0) {
       try { bonAddDateEffectuee(bonId); } catch (e) {}
     }
-    toast(k === 'route' ? '🚐 En route' : k === 'place' ? '📍 Arrivé sur place' : '✓ Intervention terminée', '#2d9e6b');
+    toast(k === 'route' ? '🚐 En route' : k === 'place' ? '📍 Arrivé sur place' : k === 'retour' ? '↻ Passage enregistré — planifiez le prochain' : '✓ Intervention terminée', k === 'retour' ? '#b45309' : '#2d9e6b');
     renderMaJournee();
+    if (k === 'retour' && typeof openBonPlanning === 'function') { try { openBonPlanning(bonId); } catch (e) {} }
   };
   window.mjRapport = function (bonId) {
     var b = (DB.bons || []).find(function (x) { return x.id === bonId; }); if (!b) return;
@@ -200,6 +206,8 @@
         var fl = '';
         ETAPES.forEach(function (nom, k) {
           var cls = e.faits[k] ? 'ok' : (k === e.cur ? 'on' : '');
+          if (k === 3 && e.retour) nom = 'Passage fait';
+          if (e.retour && k === 4) cls = '';
           fl += '<div class="mj-s ' + cls + '"><span>' + (e.faits[k] ? '✓' : (k + 1)) + '</span><small>' + nom + '</small>' + (e.heures[k] ? '<em>' + e.heures[k] + '</em>' : '') + '</div>';
           if (k < 5) fl += '<i class="mj-fl' + (e.faits[k + 1] ? ' ok' : '') + '"></i>';
         });
@@ -210,14 +218,19 @@
         var act = '';
         if (e.cur === 1) act = '<span class="mj-b pr" onclick="mjEtape(\'' + b.id + '\',\'route\')">' + svg('truck', '#fff', 17) + 'Je pars</span>' + iti;
         else if (e.cur === 2) act = '<span class="mj-b pr" onclick="mjEtape(\'' + b.id + '\',\'place\')">' + svg('map-pin', '#fff', 17) + 'Je suis sur place</span>' + iti;
-        else if (e.cur === 3) act = '<span class="mj-b vert" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#fff', 17) + 'Intervention terminée</span>';
-        else if (e.cur === 4) act = '<span class="mj-b pr" onclick="mjRapport(\'' + b.id + '\')">' + svg('clipboard-list', '#fff', 17) + (e.rap === 'brouillon' ? 'Finir le rapport' : 'Faire le rapport') + '</span>';
+        else if (e.cur === 3) act = '<span class="mj-b vert" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#fff', 17) + 'Intervention terminée</span>' +
+          '<span class="mj-b" style="color:#92400e;border-color:#fcd34d;background:#fffbeb" onclick="mjEtape(\'' + b.id + '\',\'retour\')">↻&nbsp;Passage fait · il faut revenir</span>';
+        else if (e.retour) act = '<span class="mj-b pr" onclick="openBonPlanning(\'' + b.id + '\')">' + svg('calendar-days', '#fff', 17) + 'Planifier le prochain passage</span>' +
+          '<span class="mj-b" onclick="mjRapport(\'' + b.id + '\')">' + svg('clipboard-list', '#64748b', 17) + 'Rapport de ce passage</span>' +
+          '<span class="mj-b" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#16a34a', 17) + 'Finalement c\'est terminé</span>';
+        else if (e.cur === 4) act = '<span class="mj-b pr" onclick="mjRapport(\'' + b.id + '\')">' + svg('clipboard-list', '#fff', 17) + (e.rap === 'brouillon' ? 'Finir le rapport' : 'Faire le rapport') + '</span>' +
+          '<span class="mj-b" style="color:#92400e;border-color:#fcd34d;background:#fffbeb" onclick="mjEtape(\'' + b.id + '\',\'retour\')">↻&nbsp;Il faut revenir</span>';
         else if (e.cur === 5) act = '<span class="mj-b pr" onclick="bonRapTransmis(\'' + b.id + '\', true); renderMaJournee()">' + svg('send', '#fff', 17) + 'Marquer transmis à la gérance</span>';
         else act = '<span class="mj-b" style="color:#166534;border-color:#bbf7d0;background:#f0fdf4">' + svg('check', '#16a34a', 17) + 'Tout est fait</span>';
-        var etiq = ['', 'À faire', 'En route', 'Sur place', 'Rapport à faire', 'À transmettre', 'Terminé'][e.cur];
-        var ec = { 'À faire': ['#f1f5f9', '#334155'], 'En route': ['#dbeafe', '#1d4ed8'], 'Sur place': ['#dcfce7', '#166534'], 'Rapport à faire': ['#ede9fe', '#6d28d9'], 'À transmettre': ['#fef3c7', '#92400e'], 'Terminé': ['#dcfce7', '#166534'] }[etiq] || ['#f1f5f9', '#334155'];
+        var etiq = e.retour ? 'À revenir' : ['', 'À faire', 'En route', 'Sur place', 'Rapport à faire', 'À transmettre', 'Terminé'][e.cur];
+        var ec = { 'À faire': ['#f1f5f9', '#334155'], 'En route': ['#dbeafe', '#1d4ed8'], 'Sur place': ['#dcfce7', '#166534'], 'Rapport à faire': ['#ede9fe', '#6d28d9'], 'À transmettre': ['#fef3c7', '#92400e'], 'Terminé': ['#dcfce7', '#166534'], 'À revenir': ['#fef3c7', '#92400e'] }[etiq] || ['#f1f5f9', '#334155'];
         corps = '<div class="mj-hd"><div><b>' + esc(iv.clientNom || b.geranceNom || '') + '</b><span>' + esc(adr) + (iv.nuisible ? ' · ' + esc(iv.nuisible) : '') + '</span>' +
-          '<small class="' + (tech ? '' : 'na') + '">Bon ' + esc(b.numero || '') + ' · ' + (tech ? 'technicien : ' + esc(tech) : 'technicien non attribué') + '</small></div>' +
+          '<small class="' + (tech ? '' : 'na') + '">Bon ' + esc(b.numero || '') + (e.nPass > 1 || e.retour ? ' · passage n° ' + Math.max(e.nPass, 1) : '') + ' · ' + (tech ? 'technicien : ' + esc(tech) : 'technicien non attribué') + '</small></div>' +
           '<span class="mj-st" style="background:' + ec[0] + ';color:' + ec[1] + '">' + etiq + '</span></div>' +
           '<div class="mj-flow">' + fl + '</div><div class="mj-bs">' + act + appel + voir + '</div>';
       } else {
