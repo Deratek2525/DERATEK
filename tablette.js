@@ -88,6 +88,7 @@
     '.mj-kv span{color:#374151}.mj-kv b{color:#0d1b3e;white-space:nowrap}',
     '.mj-vide{text-align:center;padding:36px 16px;color:#6b7280;font-size:15px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px #e8eaf0}',
     '#screen-tickets .tk-z{padding:18px 22px}',
+    '.mj-nt{background:#f8f7ff;border:1px solid #e4e0fb;border-radius:11px;padding:9px 12px;font-size:13.5px;color:#374151;white-space:pre-wrap;cursor:pointer}.mj-nt b{display:block;font-size:11.5px;color:#6d28d9;margin-bottom:3px}',
   ].join('\n');
   document.head.appendChild(css);
 
@@ -138,20 +139,37 @@
   }
 
   // ---------- étapes d'une intervention ----------
-  var ETAPES = ['Planifié', 'En route', 'Sur place', 'Terminé', 'Rapport', 'Envoyé'];
+  // Le rapport se fait au bureau sur l'ordinateur : sur la tablette on s'arrête à la note interne.
+  var ETAPES = ['Planifié', 'En route', 'Sur place', 'Note interne', 'Terminé'];
   function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function chrono(b) { try { return (_bonNoteData(b).chrono) || {}; } catch (e) { return {}; } }
   function cleJour(k) { return 'etape-' + k + '-' + today(); }
   function etatBon(b) {
     var c = chrono(b), r = (typeof _bonRapEtat === 'function') ? _bonRapEtat(b).etat : 'aucun';
-    var h = { route: c[cleJour('route')] || '', place: c[cleJour('place')] || '', fin: c[cleJour('fin')] || '' };
-    var faits = [true, !!(h.route || h.place || h.fin), !!(h.place || h.fin), !!h.fin, r === 'fait' || r === 'transmis', r === 'transmis' || (b.statut || '') === 'termine'];
-    if (faits[4]) { faits[1] = faits[2] = faits[3] = true; }
-    var cur = faits.indexOf(false); if (cur < 0) cur = 6;
-    // Passage fait mais il faut revenir (plusieurs passages sur un même bon)
-    var retour = !!c[cleJour('retour')] && !faits[4];
+    var h = { route: c[cleJour('route')] || '', place: c[cleJour('place')] || '', note: c[cleJour('note')] || '', fin: c[cleJour('fin')] || '' };
+    var faits = [true, !!(h.route || h.place || h.note || h.fin), !!(h.place || h.note || h.fin), !!h.note, !!h.fin];
+    var cur = h.fin ? 5 : faits.indexOf(false); if (cur < 0) cur = 5;
+    var retour = !!c[cleJour('retour')];
     var nPass = 0; try { nPass = _bonDatesInterv(b).length; } catch (e) {}
-    return { faits: faits, cur: cur, heures: [ '', h.route, h.place, h.fin, '', '' ], rap: r, retour: retour, nPass: nPass };
+    var texte = ''; try { texte = _bonNoteData(b).texte || ''; } catch (e) {}
+    return { faits: faits, cur: cur, heures: ['', h.route, h.place, h.note, h.fin], rap: r, retour: retour, nPass: nPass, texte: texte };
+  }
+  // Note interne depuis « Ma journée » : on ouvre la note du bon, et l'étape est cochée à l'enregistrement
+  window.mjNote = function (bonId) { window._mjNoteBon = bonId; openBonNote(bonId); };
+  function brancherNote() {
+    if (window._mjSaveNoteOrig || typeof window.saveBonNote !== 'function') return;
+    window._mjSaveNoteOrig = window.saveBonNote;
+    window.saveBonNote = function () {
+      var id = (typeof _bonNoteEditingId !== 'undefined') ? _bonNoteEditingId : null;
+      var r = window._mjSaveNoteOrig.apply(this, arguments);
+      if (id && id === window._mjNoteBon) {
+        window._mjNoteBon = null;
+        var bons = DB.bons, b = (bons || []).find(function (x) { return x.id === id; });
+        if (b) { var c = Object.assign({}, _bonNoteData(b).chrono || {}); c[cleJour('note')] = hhmm(); _bonNoteSetCle(b, 'chrono', c); DB.bons = bons; }
+        try { renderMaJournee(); } catch (e) {}
+      }
+      return r;
+    };
   }
   window.mjEtape = function (bonId, k) {
     var bons = DB.bons, b = (bons || []).find(function (x) { return x.id === bonId; });
@@ -165,7 +183,7 @@
     if ((k === 'fin' || k === 'retour') && typeof bonAddDateEffectuee === 'function' && _bonDatesInterv(b).indexOf(today()) < 0) {
       try { bonAddDateEffectuee(bonId); } catch (e) {}
     }
-    toast(k === 'route' ? '🚐 En route' : k === 'place' ? '📍 Arrivé sur place' : k === 'retour' ? '↻ Passage enregistré — planifiez le prochain' : '✓ Intervention terminée', k === 'retour' ? '#b45309' : '#2d9e6b');
+    toast(k === 'route' ? '🚐 En route' : k === 'place' ? '📍 Arrivé sur place' : k === 'note' ? '📝 Note interne' : k === 'retour' ? '↻ Passage enregistré — planifiez le prochain' : '✓ Intervention terminée', k === 'retour' ? '#b45309' : '#2d9e6b');
     renderMaJournee();
     if (k === 'retour' && typeof openBonPlanning === 'function') { try { openBonPlanning(bonId); } catch (e) {} }
   };
@@ -202,14 +220,13 @@
       var corps = '';
       if (b) {
         var e = etatBon(b);
-        total += 6; faits += e.faits.filter(Boolean).length;
+        total += ETAPES.length; faits += e.faits.filter(Boolean).length;
         var fl = '';
         ETAPES.forEach(function (nom, k) {
           var cls = e.faits[k] ? 'ok' : (k === e.cur ? 'on' : '');
-          if (k === 3 && e.retour) nom = 'Passage fait';
-          if (e.retour && k === 4) cls = '';
+          if (k === 4 && e.retour) nom = 'Passage fait';
           fl += '<div class="mj-s ' + cls + '"><span>' + (e.faits[k] ? '✓' : (k + 1)) + '</span><small>' + nom + '</small>' + (e.heures[k] ? '<em>' + e.heures[k] + '</em>' : '') + '</div>';
-          if (k < 5) fl += '<i class="mj-fl' + (e.faits[k + 1] ? ' ok' : '') + '"></i>';
+          if (k < ETAPES.length - 1) fl += '<i class="mj-fl' + (e.faits[k + 1] ? ' ok' : '') + '"></i>';
         });
         var tel = String(b.gerantTel || '').replace(/\s/g, '');
         var appel = tel ? '<a class="mj-b" href="tel:' + esc(tel) + '">' + svg('phone', '#10b981', 17) + 'Appeler ' + esc(b.gerantNom || 'la gérance') + '</a>' : '';
@@ -218,21 +235,25 @@
         var act = '';
         if (e.cur === 1) act = '<span class="mj-b pr" onclick="mjEtape(\'' + b.id + '\',\'route\')">' + svg('truck', '#fff', 17) + 'Je pars</span>' + iti;
         else if (e.cur === 2) act = '<span class="mj-b pr" onclick="mjEtape(\'' + b.id + '\',\'place\')">' + svg('map-pin', '#fff', 17) + 'Je suis sur place</span>' + iti;
-        else if (e.cur === 3) act = '<span class="mj-b vert" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#fff', 17) + 'Intervention terminée</span>' +
-          '<span class="mj-b" style="color:#92400e;border-color:#fcd34d;background:#fffbeb" onclick="mjEtape(\'' + b.id + '\',\'retour\')">↻&nbsp;Passage fait · il faut revenir</span>';
-        else if (e.retour) act = '<span class="mj-b pr" onclick="openBonPlanning(\'' + b.id + '\')">' + svg('calendar-days', '#fff', 17) + 'Planifier le prochain passage</span>' +
-          '<span class="mj-b" onclick="mjRapport(\'' + b.id + '\')">' + svg('clipboard-list', '#64748b', 17) + 'Rapport de ce passage</span>' +
-          '<span class="mj-b" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#16a34a', 17) + 'Finalement c\'est terminé</span>';
-        else if (e.cur === 4) act = '<span class="mj-b pr" onclick="mjRapport(\'' + b.id + '\')">' + svg('clipboard-list', '#fff', 17) + (e.rap === 'brouillon' ? 'Finir le rapport' : 'Faire le rapport') + '</span>' +
-          '<span class="mj-b" style="color:#92400e;border-color:#fcd34d;background:#fffbeb" onclick="mjEtape(\'' + b.id + '\',\'retour\')">↻&nbsp;Il faut revenir</span>';
-        else if (e.cur === 5) act = '<span class="mj-b pr" onclick="bonRapTransmis(\'' + b.id + '\', true); renderMaJournee()">' + svg('send', '#fff', 17) + 'Marquer transmis à la gérance</span>';
-        else act = '<span class="mj-b" style="color:#166534;border-color:#bbf7d0;background:#f0fdf4">' + svg('check', '#16a34a', 17) + 'Tout est fait</span>';
-        var etiq = e.retour ? 'À revenir' : ['', 'À faire', 'En route', 'Sur place', 'Rapport à faire', 'À transmettre', 'Terminé'][e.cur];
-        var ec = { 'À faire': ['#f1f5f9', '#334155'], 'En route': ['#dbeafe', '#1d4ed8'], 'Sur place': ['#dcfce7', '#166534'], 'Rapport à faire': ['#ede9fe', '#6d28d9'], 'À transmettre': ['#fef3c7', '#92400e'], 'Terminé': ['#dcfce7', '#166534'], 'À revenir': ['#fef3c7', '#92400e'] }[etiq] || ['#f1f5f9', '#334155'];
+        else {
+          var bNote = function (pri) { return '<span class="mj-b' + (pri ? ' pr' : '') + '" onclick="mjNote(\'' + b.id + '\')">' + svg('clipboard-list', pri ? '#fff' : '#64748b', 17) + (e.faits[3] || e.texte ? 'Modifier la note interne' : 'Écrire la note interne') + '</span>'; };
+          var bFin = '<span class="mj-b vert" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#fff', 17) + 'Intervention terminée</span>';
+          var bRet = '<span class="mj-b" style="color:#92400e;border-color:#fcd34d;background:#fffbeb" onclick="mjEtape(\'' + b.id + '\',\'retour\')">↻&nbsp;Passage fait · il faut revenir</span>';
+          if (e.cur === 3) act = bNote(true) + bFin + bRet;
+          else if (e.cur === 4) act = bFin + bRet + bNote(false);
+          else if (e.retour) act = '<span class="mj-b pr" onclick="openBonPlanning(\'' + b.id + '\')">' + svg('calendar-days', '#fff', 17) + 'Planifier le prochain passage</span>' + bNote(false) +
+            '<span class="mj-b" onclick="mjEtape(\'' + b.id + '\',\'fin\')">' + svg('check', '#16a34a', 17) + 'Finalement c\'est terminé</span>';
+          else act = '<span class="mj-b" style="color:#166534;border-color:#bbf7d0;background:#f0fdf4">' + svg('check', '#16a34a', 17) + 'Terminé · rapport au bureau</span>' + bNote(false) +
+            '<span class="mj-b" style="color:#92400e;border-color:#fcd34d;background:#fffbeb" onclick="mjEtape(\'' + b.id + '\',\'retour\')">↻&nbsp;Il faut revenir</span>';
+        }
+        var etiq = e.retour ? 'À revenir' : ['', 'À faire', 'En route', 'Sur place', 'Note faite', 'Terminé'][e.cur];
+        var ec = { 'À faire': ['#f1f5f9', '#334155'], 'En route': ['#dbeafe', '#1d4ed8'], 'Sur place': ['#dcfce7', '#166534'], 'Note faite': ['#ede9fe', '#6d28d9'], 'Terminé': ['#dcfce7', '#166534'], 'À revenir': ['#fef3c7', '#92400e'] }[etiq] || ['#f1f5f9', '#334155'];
         corps = '<div class="mj-hd"><div><b>' + esc(iv.clientNom || b.geranceNom || '') + '</b><span>' + esc(adr) + (iv.nuisible ? ' · ' + esc(iv.nuisible) : '') + '</span>' +
           '<small class="' + (tech ? '' : 'na') + '">Bon ' + esc(b.numero || '') + (e.nPass > 1 || e.retour ? ' · passage n° ' + Math.max(e.nPass, 1) : '') + ' · ' + (tech ? 'technicien : ' + esc(tech) : 'technicien non attribué') + '</small></div>' +
           '<span class="mj-st" style="background:' + ec[0] + ';color:' + ec[1] + '">' + etiq + '</span></div>' +
-          '<div class="mj-flow">' + fl + '</div><div class="mj-bs">' + act + appel + voir + '</div>';
+          '<div class="mj-flow">' + fl + '</div>' +
+          (e.texte ? '<div class="mj-nt" onclick="mjNote(\'' + b.id + '\')"><b>Note interne</b>' + esc(e.texte.length > 220 ? e.texte.slice(0, 220) + '…' : e.texte) + '</div>' : '') +
+          '<div class="mj-bs">' + act + appel + voir + '</div>';
       } else {
         corps = '<div class="mj-hd"><div><b>' + esc(iv.clientNom || '') + '</b><span>' + esc(adr) + '</span><small class="na">Aucun bon lié à ce rendez-vous</small></div></div>' +
           (lien ? '<div class="mj-bs"><a class="mj-b" href="' + lien + '" target="_blank" rel="noopener">' + svg('navigation', '#2563eb', 17) + 'Itinéraire</a></div>' : '');
@@ -253,7 +274,7 @@
     });
     if (!ivs.length) html = '<div class="mj-vide">Aucune intervention planifiée aujourd\'hui.<br><br><span class="mj-b pr" onclick="showBonsActifs()">' + svg('calendar-days', '#fff', 17) + 'Planifier un bon</span></div>';
     else html = '<div class="mj-c"><div class="mj-t"><b>Début</b></div><div class="mj-0">' + svg('truck', '#64748b', 18) + 'Départ · vérifier le matériel pour ' + (ivs.length > 1 ? 'les ' + ivs.length + ' interventions' : 'l\'intervention') + ' du jour</div></div>' + html +
-      '<div class="mj-c"><div class="mj-t"><b>Fin</b></div><div class="mj-0">' + svg('clipboard-list', '#8b5cf6', 18) + 'Faire les rapports du jour et les envoyer aux gérances</div></div>';
+      '<div class="mj-c"><div class="mj-t"><b>Fin</b></div><div class="mj-0">' + svg('clipboard-list', '#8b5cf6', 18) + 'Compléter les notes internes · les rapports sont faits au bureau</div></div>';
 
     // Colonne de droite
     var passes = (DB.bons || []).filter(function (b) {
@@ -267,9 +288,9 @@
     var nDem = (DB.intervs || []).filter(function (iv) { return iv.date === jd; }).length;
     var aPlan = (DB.bons || []).filter(function (b) { return (b.statut || '') === '' || b.statut === 'urgent'; }).length;
     var droite = '<aside class="mj-r"><h3>Avant de finir la journée</h3>' +
-      '<div class="mj-box"><div class="mj-lb">Rapports à faire · ' + passes.length + '</div>' +
-      (passes.slice(0, 6).map(function (b) { return '<div class="mj-kv" onclick="mjRapport(\'' + b.id + '\')"><span>' + esc((b.geranceNom || '').slice(0, 26)) + ' · ' + esc(fmtDate(b.dateIntervention)) + '</span><b>' + esc(b.numero || '') + '</b></div>'; }).join('') || '<div style="font-size:13px;color:#6b7280">Rien en retard 👍</div>') + '</div>' +
-      '<div class="mj-box"><div class="mj-kv" onclick="showBonsATransmettre()"><span>Rapports à transmettre</span><b>' + atr + '</b></div></div>' +
+      '<div class="mj-box"><div class="mj-lb">Notes internes du jour</div>' +
+      (ivs.map(function (iv) { var b = _mobBonDeIv(iv); if (!b) return ''; var e = etatBon(b);
+        return '<div class="mj-kv" onclick="mjNote(\'' + b.id + '\')"><span>' + esc((iv.clientNom || b.geranceNom || '').slice(0, 26)) + '</span><b style="color:' + (e.faits[3] ? '#16a34a' : '#b45309') + '">' + (e.faits[3] ? '✓ faite' : 'à écrire') + '</b></div>'; }).join('') || '<div style="font-size:13px;color:#6b7280">Aucune intervention aujourd\'hui.</div>') + '</div>' +
       '<div class="mj-box"><div class="mj-lb">Demain · ' + jours[dem.getDay()] + ' ' + dem.getDate() + '</div><div style="font-size:13px;color:#374151">' +
       (nDem ? nDem + ' intervention' + (nDem > 1 ? 's' : '') + ' planifiée' + (nDem > 1 ? 's' : '') : 'Aucune intervention planifiée.') + (aPlan ? ' ' + aPlan + ' bon' + (aPlan > 1 ? 's' : '') + ' attendent une date.' : '') + '</div></div>' +
       '<span class="mj-b pr" style="justify-content:center" onclick="showBonsActifs()">' + svg('calendar-days', '#fff', 17) + 'Planifier des bons</span></aside>';
@@ -305,7 +326,7 @@
     fait = true;
     document.documentElement.classList.add('tablette');
     if (typeof OPT !== 'undefined' && OPT.style !== 'cockpit') { OPT.style = 'cockpit'; try { optApply(); } catch (e) {} }   // menu sur le côté, sans enregistrer le choix
-    construireMenu(); construireEcrans(); brancher();
+    construireMenu(); construireEcrans(); brancher(); brancherNote();
     try { showScreen('majournee'); } catch (e) {}
   }
   var tick = setInterval(function () { demarrer(); if (fait) clearInterval(tick); }, 500);
