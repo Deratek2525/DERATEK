@@ -2561,3 +2561,6 @@ svg.nz { width: 100%; height: 100%; display: block; fill: currentColor; stroke: 
 .cp-sub{font-size:12px;color:#64748b;margin:14px 0 6px;padding-top:10px;border-top:1px solid #eef1f6}
 .cp-grp{margin-bottom:10px}.cp-grp-h{display:flex;justify-content:space-between;align-items:baseline;background:#f8fafc;border-radius:8px;padding:6px 10px;margin-bottom:2px}
 .cp-grp-h b{color:var(--navy);font-size:13px}.cp-grp-h span{font-size:12px;color:#64748b;font-weight:700}
+
+/* Barre latérale : défilement tactile fluide, sans entraîner la page (tablette) */
+@media (min-width: 821px) { html[data-style="cockpit"] .topnav { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; } }

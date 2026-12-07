@@ -4467,6 +4467,13 @@ function adjustStickyOffsets() {
   // Sans cela, la liste des bons se retrouvait avec une hauteur nulle.
   const lateral = document.documentElement.getAttribute('data-style') === 'cockpit' && window.innerWidth > 820;
   const navH = lateral ? 0 : (nav ? nav.getBoundingClientRect().height : 220);
+  // Taille d'affichage (zoom 110 % / 125 %…) : la barre latérale fixe faisait alors plus haut
+  // que l'écran, et le bas du menu devenait impossible à atteindre en faisant défiler (tablette).
+  const _z = parseFloat(document.body && document.body.style.zoom) || 1;
+  if (nav) {
+    if (lateral) { nav.style.height = (window.innerHeight / _z) + 'px'; nav.style.minHeight = '0'; }
+    else { nav.style.height = ''; nav.style.minHeight = ''; }
+  }
   // Barre d'actions du rapport (Retour / PDF / Sauvegarder...)
   const pageHd = document.querySelector('#screen-rapport-edit .page-hd, .rapport-shell');
   const actionBar = document.querySelector('#screen-rapport-edit .page-hd') || document.querySelector('.page-hd[style*="sticky"]');
@@ -4480,7 +4487,7 @@ function adjustStickyOffsets() {
   // reste figé au-dessus.
   const screenBons = document.getElementById('screen-bons');
   if (screenBons) {
-    screenBons.style.height = (window.innerHeight - navH) + 'px';
+    screenBons.style.height = ((window.innerHeight - navH) / _z) + 'px';
     screenBons.style.minHeight = '0';
   }
 }
@@ -4636,6 +4643,7 @@ function optApply() {
   r.setAttribute('data-anim', OPT.animations === '1' ? '1' : '0');
   r.style.setProperty('--opt-echelle', (optNum('taille') / 100));
   document.body.style.zoom = (optNum('taille') / 100);
+  if (typeof adjustStickyOffsets === 'function') setTimeout(adjustStickyOffsets, 0);
   // Onglets masqués
   const masq = Array.isArray(OPT.ongletsMasques) ? OPT.ongletsMasques : [];
   document.querySelectorAll('.nav-btn').forEach(b => {
