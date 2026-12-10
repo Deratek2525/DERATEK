@@ -5058,8 +5058,17 @@ async function changerMotDePasse() {
   if (p1 !== p2) { toast('Les deux mots de passe ne correspondent pas', '#e63946'); return; }
   try {
     const { error } = await sb.auth.updateUser({ password: p1 });
-    if (error) { toast('Erreur : ' + error.message, '#e63946'); return; }
-    toast('✅ Mot de passe modifié — garde-le précieusement', '#2d9e6b');
+    if (error) {
+      const m = String(error.message || '') + ' ' + String(error.code || '');
+      const fr = /same_password|different from the old/i.test(m) ? "C'est déjà ton mot de passe actuel : choisis-en un différent."
+        : /weak|at least one character|pwned|known to be weak/i.test(m) ? 'Mot de passe trop simple : mélange lettres, chiffres et un signe (ex. ! ou ?).'
+        : /session|jwt|not authenticated|missing/i.test(m) ? 'Session expirée : déconnecte-toi, reconnecte-toi, puis recommence.'
+        : /reauthenticat|nonce/i.test(m) ? 'Pour des raisons de sécurité, reconnecte-toi puis recommence tout de suite.'
+        : 'Erreur : ' + error.message;
+      alert('❌ Mot de passe NON modifié\n\n' + fr);
+      return;
+    }
+    alert('✅ Mot de passe modifié.\n\nUtilise le nouveau mot de passe sur l\'ordinateur, le téléphone et la tablette.');
   } catch (e) { toast('Erreur : ' + e.message, '#e63946'); }
 }
 
