@@ -11232,6 +11232,9 @@ function updateDocStatut(id, value) {
   if (d.type === 'facture' && value === 'envoyee' && _avant !== 'envoyee' && typeof _setAncEnvoiDate === 'function') {
     _setAncEnvoiDate(d, today());
   }
+  // Facture payée à la main → on note la date de paiement (sert à la Comptabilité)
+  if (d.type === 'facture' && value === 'payee' && String(d.notes || '').indexOf('[PAIE:') < 0) d.notes = (String(d.notes || '').trim() + ' [PAIE:' + today() + ']').trim();
+  if (d.type === 'facture' && value !== 'payee') d.notes = String(d.notes || '').replace(/\s*\[PAIE:\d{4}-\d{2}-\d{2}\]/g, '').trim();
   // Facture payée → on archive aussi le devis source (et on le ressort si on dé-paie)
   if (d.type === 'facture' && d.devisId) _syncDevisArchiveWithFacture(d, value === 'payee');
   DB.documents = docs;
@@ -18945,6 +18948,9 @@ function ancSetStatut(id, value) {
   d.statut = value;
   // Marquée « envoyée » → on enregistre la date du jour d'envoi
   if (value === 'envoyee') _setAncEnvoiDate(d, today());
+  // Facture payée à la main → on note la date de paiement (sert à la Comptabilité)
+  if (d.type === 'facture' && value === 'payee' && String(d.notes || '').indexOf('[PAIE:') < 0) d.notes = (String(d.notes || '').trim() + ' [PAIE:' + today() + ']').trim();
+  if (d.type === 'facture' && value !== 'payee') d.notes = String(d.notes || '').replace(/\s*\[PAIE:\d{4}-\d{2}-\d{2}\]/g, '').trim();
   // Facture payée → on archive aussi le devis source (et on le ressort si on dé-paie)
   if (d.type === 'facture' && d.devisId) _syncDevisArchiveWithFacture(d, value === 'payee');
   DB.documents = docs;
@@ -21759,16 +21765,23 @@ function renderCompta() {
   (DB.compta_mois || []).forEach(r => annees.add(String(r.annee)));
   (DB.fournisseurs || []).forEach(f => { if (f.dateDoc) annees.add(String(f.dateDoc).slice(0, 4)); });
   const lignes = [];
-  let totE = 0, totS = 0, nbMoisE = 0, totC = 0;
+  let totE = 0, totS = 0, nbMoisE = 0, totC = 0, totProv = 0;
+  // Mois sans relevé bancaire : entrées provisoires = factures payées ce mois-là (date de paiement)
+  const _paies = (DB.documents || []).filter(d => d.type === 'facture' && d.statut === 'payee' && !_isRappelDoc(d))
+    .map(d => { const m = String(d.notes || '').match(/\[PAIE:(\d{4}-\d{2}-\d{2})/); return m ? { mois: m[1].slice(0, 7), mt: parseFloat(d.total) || 0 } : null; }).filter(Boolean);
   for (let m = 1; m <= 12; m++) {
     const r = (DB.compta_mois || []).find(x => +x.annee === an && +x.mois === m);
     const pref = an + '-' + String(m).padStart(2, '0');
     const sorties = (DB.fournisseurs || []).filter(f => String(f.dateDoc || '').slice(0, 7) === pref);
     const S = sorties.reduce((a, f) => a + (parseFloat(f.montant) || 0), 0);
-    const E = r ? (parseFloat(r.encaisse) || 0) : null;
+    let E = r ? (parseFloat(r.encaisse) || 0) : null, prov = false, nP = 0;
     if (E !== null) { totE += E; nbMoisE++; totC += parseFloat(r.credits) || E; }
+    else {
+      const pm = _paies.filter(p => p.mois === pref);
+      if (pm.length) { E = pm.reduce((t, p) => t + p.mt, 0); prov = true; nP = pm.length; totE += E; totProv += E; totC += E; }
+    }
     totS += S;
-    lignes.push({ m, r, E, S, nS: sorties.length });
+    lignes.push({ m, r, E, S, nS: sorties.length, prov, nP });
   }
   const res = totE - totS;
   const maxV = Math.max(1, ...lignes.map(l => Math.max(l.E || 0, l.S)));
@@ -21777,7 +21790,7 @@ function renderCompta() {
   box.innerHTML = `
     <div class="cp-yrs">${[...annees].sort().map(a => `<button class="${a === _comptaAnnee ? 'on' : ''}" onclick="comptaSetAnnee('${a}')">${a}</button>`).join('')}</div>
     <div class="cp-kpi">
-      <div class="k e"><span>Entrées encaissées</span><b>${_cm(totE)}</b><i>CHF · ${nbMoisE} mois de relevés${totC && Math.abs(totC - totE) > 0.004 ? ' · crédits bancaires ' + _cm(totC) + ' dont ' + _cm(totC - totE) + ' hors clients' : ''}</i></div>
+      <div class="k e"><span>Entrées encaissées</span><b>${_cm(totE)}</b><i>CHF · ${nbMoisE} mois de relevés${totProv ? ' + ' + _cm(totProv) + ' provisoire (factures payées)' : ''}${totC && Math.abs(totC - totE) > 0.004 ? ' · crédits bancaires ' + _cm(totC) + ' dont ' + _cm(totC - totE) + ' hors clients' : ''}</i></div>
       <div class="k s"><span>Sorties (dépenses)</span><b>${_cm(totS)}</b><i>CHF · factures, tickets, salaires, charges</i></div>
       <div class="k r ${res < 0 ? 'neg' : ''}"><span>Résultat (entrées − sorties)</span><b>${_cm(res)}</b><i>CHF${totE ? ' · marge ' + Math.round(res / totE * 100) + ' %' : ''}</i></div>
     </div>
@@ -21789,7 +21802,7 @@ function renderCompta() {
           const R = (l.E || 0) - l.S;
           return `<tr>
             <td><b>${COMPTA_MOIS_NOMS[l.m - 1]}</b>${l.r && l.r.note ? `<div class="mut" title="${_escapeHtml(l.r.note)}">${_escapeHtml(String(l.r.note).slice(0, 70))}</div>` : ''}</td>
-            <td class="r num"><button class="cp-ed" onclick="comptaEditMois(${an},${l.m})" title="Modifier le montant encaissé de ce mois">${l.E === null ? '<span class="mut">+ saisir</span>' : _cm(l.E)}</button></td>
+            <td class="r num"><button class="cp-ed" onclick="comptaEditMois(${an},${l.m})" title="Modifier le montant encaissé de ce mois">${l.E === null ? '<span class="mut">+ saisir</span>' : _cm(l.E)}</button>${l.prov ? `<div class="mut" title="Pas encore de relevé bancaire pour ce mois : total des factures marquées payées. Remplacé par le montant du relevé dès qu'il est saisi.">provisoire · ${l.nP} facture${l.nP > 1 ? 's' : ''} payée${l.nP > 1 ? 's' : ''}</div>` : ''}</td>
             <td class="r num">${l.S ? _cm(l.S) : '<span class="mut">—</span>'}${l.nS ? `<div class="mut">${l.nS} pièce${l.nS > 1 ? 's' : ''}</div>` : ''}</td>
             <td class="r num ${l.E === null ? 'mut' : (R < 0 ? 'neg' : 'pos')}">${l.E === null ? '—' : _cm(R)}</td>
             <td><div class="cp-bar"><i class="e" style="width:${((l.E || 0) / maxV * 100).toFixed(1)}%"></i></div><div class="cp-bar"><i class="s" style="width:${(l.S / maxV * 100).toFixed(1)}%"></i></div></td>
