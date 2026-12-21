@@ -392,7 +392,7 @@ function generatePDF(rapport, statut) {
       't-gel-bg':"Application de gels professionnels — Blattes germanique",
       't-gel-ba':"Application de gels professionnels — Blattes américaine",
       't-gel-bo':"Application de gels professionnels — Blattes orientale",
-      't-gel-br':"Application de gels professionnels — Blattes rayées"
+      't-gel-br':"Application de gels professionnels — Blattes rayées",'t-rep-rong':"Répulsif professionnel contre les rongeurs",'t-rep-fouine':"Répulsif professionnel contre les fouines",'t-solentra':"Solentra",'t-talon':"Talon Wax (blocs d'appât)"
     };
     const methodes = (rapport.traitement||[]).map(t => tLabels[t]||t);
     checkPage(40);
@@ -760,7 +760,7 @@ function getCurrentRapportData() {
   const nuisibles = [];
   document.querySelectorAll('#tab-nuisibles input[type=checkbox]:checked').forEach(c => nuisibles.push(c.value));
   const traitement = [];
-  ['t-pulv','t-vapeur','t-thermique','t-injection','t-appats','t-monitoring','t-desinfect','t-flocage','t-gel','t-poudre','t-fumigation','t-pose','t-appatage','t-rodenticide','t-racumin','t-talonwax','t-gel-fl','t-gel-fe','t-gel-ff','t-gel-fp','t-gel-bg','t-gel-ba','t-gel-bo','t-gel-br'].forEach(id => {
+  ['t-pulv','t-vapeur','t-thermique','t-injection','t-appats','t-monitoring','t-desinfect','t-flocage','t-gel','t-poudre','t-fumigation','t-pose','t-appatage','t-rodenticide','t-racumin','t-talonwax','t-gel-fl','t-gel-fe','t-gel-ff','t-gel-fp','t-gel-bg','t-gel-ba','t-gel-bo','t-gel-br','t-rep-rong','t-rep-fouine','t-solentra','t-talon'].forEach(id => {
     const el = document.getElementById(id); if (el && el.checked) traitement.push(id);
   });
   const clientId = document.getElementById('r-client').value;
