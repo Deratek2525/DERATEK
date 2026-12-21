@@ -18418,7 +18418,8 @@ const FOURN_CATS = [
   { n: 'Loyer',                     i: '🏠', c: '#16a34a', tva: false },
   { n: 'Assurances',                i: '🛡', c: '#14b8a6', tva: false },
   { n: 'Charges sociales / AVS',    i: '🏛', c: '#8b5cf6', tva: false },
-  { n: '3e pilier',                 i: '🐷', c: '#0891b2', tva: false },
+  { n: '3e pilier',                 i: '🐷', c: '#0891b2', tva: false, prive: true },
+  { n: 'Impôts privés',             i: '🔒', c: '#7c2d12', tva: false, prive: true },
   { n: 'Décompte TVA',              i: '🧾', c: '#0f766e', tva: false },
   { n: 'Impôts / taxes',            i: '🧾', c: '#dc2626', tva: false },
   { n: 'Frais bancaires',           i: '🏦', c: '#475569', tva: false },
@@ -18457,6 +18458,7 @@ const FOURN_SVG = {
   'Loyer':             '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   'Assurances':                '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   'Charges sociales / AVS':    '<path d="M3 21h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 10h18L12 4z"/>',
+  'Impôts privés':             '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   '3e pilier':                 '<path d="M12 3 3 8h18z"/><path d="M6 10v8M12 10v8M18 10v8M3 21h18"/>',
   'Impôts / taxes':            '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="m9 14 6-6M9.5 8.5h.01M14.5 13.5h.01"/>',
   'Frais bancaires':           '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
@@ -18470,6 +18472,8 @@ function _fournSvg(nom) {
 }
 // Anciennes catégories regroupées (« Produits / consommables » + « Matériel / outillage »)
 const FOURN_ALIAS = { 'Loyer / local': 'Loyer', 'Produits / consommables': 'Produits / matériel', 'Matériel / outillage': 'Produits / matériel', 'Matériel': 'Produits / matériel' };
+// Dépenses privées (impôts personnels, 3e pilier) : visibles mais jamais déduites des charges de l'entreprise
+function _fournPrive(nom) { const c = _fournCat(nom); return !!(c && c.prive); }
 function _fournCat(nom) { nom = FOURN_ALIAS[nom] || nom; return FOURN_CATS.find(c => c.n === nom) || null; }
 function _fournIco(nom) { const c = _fournCat(nom); return c ? c.i : '📦'; }
 function _fournAvecTva(nom) { const c = _fournCat(nom); return c ? c.tva : true; }
@@ -18481,6 +18485,7 @@ const _FOURN_REGLES = [
   [/avs|caisse de compensation|lpp|2e pilier|deuxi.me pilier|allocations familiales|suva/i, 'Charges sociales / AVS'],
   [/assurance|vaudoise|mobili.re|helvetia|allianz|\baxa\b|baloise|zurich assur|generali|rc pro/i, 'Assurances'],
   [/administration f.d.rale des contributions|d.compte (de la )?tva|\bestv\b|eidg.*steuerverwaltung|tdfn|dette fiscale nette/i, 'Décompte TVA'],
+  [/acompte imp.t|imp.ts? (sur le )?revenu|fortune|imp.ts? priv/i, 'Impôts privés'],
   [/imp.t|taxe|administration fiscale|tva administration|afc/i, 'Impôts / taxes'],
   [/fiduciaire|comptab|notaire|avocat|honoraire|conseil juridique/i, 'Honoraires / fiduciaire'],
   [/loyer|r.gie|g.rance .*(local|d.p.t)|bail/i, 'Loyer'],
@@ -20907,21 +20912,24 @@ function renderFournisseurs() {
   const barre = `<div class="fo-bar">${annees.map(a => bAn(a, a)).join('')}${bAn('', 'Toutes les années')}</div>`;
 
   // ---- Chiffres de l'année --------------------------------------------------
-  const totTTC = items.reduce((s, f) => s + (parseFloat(f.montant) || 0), 0);
-  const totTVA = items.filter(f => _fournAvecTva(f.secteur)).reduce((s, f) => s + _fournTVA(f), 0);
+  const itemsPro = items.filter(f => !_fournPrive(f.secteur));
+  const totPrive = items.filter(f => _fournPrive(f.secteur)).reduce((s, f) => s + (parseFloat(f.montant) || 0), 0);
+  const totTTC = itemsPro.reduce((s, f) => s + (parseFloat(f.montant) || 0), 0);
+  const totTVA = itemsPro.filter(f => _fournAvecTva(f.secteur)).reduce((s, f) => s + _fournTVA(f), 0);
   const nbSansTva = items.filter(f => _fournAvecTva(f.secteur) && !_fournTVA(f) && !_fournSansTvaCH(f)).length;
   const nbAClasser = items.filter(f => (f.secteur || 'À classer') === 'À classer').length;
   const mois = {};
-  items.forEach(f => { const m = String(f.dateDoc || '').slice(0, 7); if (m) mois[m] = (mois[m] || 0) + (parseFloat(f.montant) || 0); });
+  itemsPro.forEach(f => { const m = String(f.dateDoc || '').slice(0, 7); if (m) mois[m] = (mois[m] || 0) + (parseFloat(f.montant) || 0); });
   const nbMois = Object.keys(mois).length;
   const kpi = (l, v, cls) => `<div class="fo-kpi ${cls || ''}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
   const entete = `<div class="fo-kpis">
       ${kpi('Charges' + (_fournAnnee ? ' ' + _fournAnnee : ''), _displayMontant(totTTC) + ' <span>CHF</span>')}
       ${kpi('TVA récupérable', _displayMontant(totTVA) + ' <span>CHF</span>', 'gr')}
-      ${kpi('Factures classées', items.length)}
+      ${kpi('Factures classées', itemsPro.length)}
       ${kpi('Moyenne / mois', (nbMois ? _displayMontant(totTTC / nbMois) : '—') + ' <span>CHF</span>', 'or')}
     </div>
-    ${(nbSansTva || nbAClasser) ? `<div class="fo-chips">
+    ${(nbSansTva || nbAClasser || totPrive) ? `<div class="fo-chips">
+      ${totPrive ? `<span class="fo-chip" style="background:#fdf2f8;color:#9d174d" title="Impôts personnels et 3e pilier : affichés pour mémoire, jamais déduits des charges ni du résultat de l'entreprise"><i style="background:#be185d"></i>🔒 Privé non déduit : ${_displayMontant(totPrive)} CHF</span>` : ''}
       ${nbAClasser ? `<span class="fo-chip rd" title="Ces factures n'ont pas encore de catégorie comptable"><i></i>${nbAClasser} à classer</span>` : ''}
       ${nbSansTva ? `<span class="fo-chip or" title="Leur montant HT et leur TVA ne sont pas renseignés : ils ne comptent pas dans la TVA récupérable"><i></i>${nbSansTva} sans HT ni TVA</span>` : ''}
     </div>` : ''}`;
@@ -20933,7 +20941,7 @@ function renderFournisseurs() {
 
   // ---- Poids de chaque catégorie (repris dans l'en-tête de son dossier) ----
   const parCat = {};
-  items.forEach(f => { const k = f.secteur || 'À classer'; parCat[k] = (parCat[k] || 0) + (parseFloat(f.montant) || 0); });
+  itemsPro.forEach(f => { const k = f.secteur || 'À classer'; parCat[k] = (parCat[k] || 0) + (parseFloat(f.montant) || 0); });
   const maxCat = Math.max(1, ...Object.values(parCat));
   // ---- Répartition par catégorie : anneau + tableau -------------------------
   // À gauche un anneau (le poids de chaque poste d'un coup d'œil), à droite la
@@ -21007,6 +21015,7 @@ function renderFournisseurs() {
   const ordre = Object.keys(groups).sort((a, b) => {
     if (a === 'À classer') return -1;          // ce qui demande une action passe devant
     if (b === 'À classer') return 1;
+    if (_fournPrive(a) !== _fournPrive(b)) return _fournPrive(a) ? 1 : -1;   // le privé tout en bas
     return _totG(b) - _totG(a);                // puis du plus gros poste au plus petit
   });
   // Une recherche ou un filtre de catégorie ouvre tout : on cherche à voir le contenu.
@@ -21065,14 +21074,16 @@ function renderFournisseurs() {
       </div>`;
     const pc = Math.round(totTtc / (totTTC || 1) * 100);
     const larg = Math.max(2, Math.round(totTtc / maxCat * 100));
-    return `<div class="fo-fold${ouvert ? ' open' : ''}${sec === 'À classer' ? ' alerte' : ''}" data-cat="${_escapeHtml(sec)}">
+    const prive = _fournPrive(sec);
+    return `<div class="fo-fold${ouvert ? ' open' : ''}${sec === 'À classer' ? ' alerte' : ''}" data-cat="${_escapeHtml(sec)}"${prive ? ' style="opacity:.92;border:1.5px dashed #f9a8d4"' : ''}>
         <button class="fo-fh" onclick="fournDossier('${String(sec).replace(/'/g, "\\'")}')">
           <span class="ic" style="background:${_hexTint(col, 0.12)};color:${col};">${_fournSvg(sec)}</span>
           <span class="mid">
             <span class="l1">
               <span class="nm">${_escapeHtml(sec)}</span>
               ${avecTva ? '' : '<span class="nt">sans TVA</span>'}
-              <span class="sub">${arr.length} pièce${arr.length > 1 ? 's' : ''} · ${pc} % des charges</span>
+              ${prive ? '<span class="nt" style="background:#fdf2f8;color:#9d174d">🔒 Privé · non déduit</span>' : ''}
+              <span class="sub">${arr.length} pièce${arr.length > 1 ? 's' : ''}${prive ? '' : ' · ' + pc + ' % des charges'}</span>
             </span>
             <span class="bar"><i style="width:${larg}%;background:${col};"></i></span>
           </span>
@@ -21765,14 +21776,15 @@ function renderCompta() {
   (DB.compta_mois || []).forEach(r => annees.add(String(r.annee)));
   (DB.fournisseurs || []).forEach(f => { if (f.dateDoc) annees.add(String(f.dateDoc).slice(0, 4)); });
   const lignes = [];
-  let totE = 0, totS = 0, nbMoisE = 0, totC = 0, totProv = 0;
+  let totE = 0, totS = 0, nbMoisE = 0, totC = 0, totProv = 0, totPriv = 0;
   // Mois sans relevé bancaire : entrées provisoires = factures payées ce mois-là (date de paiement)
   const _paies = (DB.documents || []).filter(d => d.type === 'facture' && d.statut === 'payee' && !_isRappelDoc(d))
     .map(d => { const m = String(d.notes || '').match(/\[PAIE:(\d{4}-\d{2}-\d{2})/); return m ? { mois: m[1].slice(0, 7), mt: parseFloat(d.total) || 0 } : null; }).filter(Boolean);
   for (let m = 1; m <= 12; m++) {
     const r = (DB.compta_mois || []).find(x => +x.annee === an && +x.mois === m);
     const pref = an + '-' + String(m).padStart(2, '0');
-    const sorties = (DB.fournisseurs || []).filter(f => String(f.dateDoc || '').slice(0, 7) === pref);
+    const sorties = (DB.fournisseurs || []).filter(f => String(f.dateDoc || '').slice(0, 7) === pref && !_fournPrive(f.secteur));
+    totPriv += (DB.fournisseurs || []).filter(f => String(f.dateDoc || '').slice(0, 7) === pref && _fournPrive(f.secteur)).reduce((a, f) => a + (parseFloat(f.montant) || 0), 0);
     const S = sorties.reduce((a, f) => a + (parseFloat(f.montant) || 0), 0);
     let E = r ? (parseFloat(r.encaisse) || 0) : null, prov = false, nP = 0;
     if (E !== null) { totE += E; nbMoisE++; totC += parseFloat(r.credits) || E; }
@@ -21791,7 +21803,7 @@ function renderCompta() {
     <div class="cp-yrs">${[...annees].sort().map(a => `<button class="${a === _comptaAnnee ? 'on' : ''}" onclick="comptaSetAnnee('${a}')">${a}</button>`).join('')}</div>
     <div class="cp-kpi">
       <div class="k e"><span>Entrées encaissées</span><b>${_cm(totE)}</b><i>CHF · ${nbMoisE} mois de relevés${totProv ? ' + ' + _cm(totProv) + ' provisoire (factures payées)' : ''}${totC && Math.abs(totC - totE) > 0.004 ? ' · crédits bancaires ' + _cm(totC) + ' dont ' + _cm(totC - totE) + ' hors clients' : ''}</i></div>
-      <div class="k s"><span>Sorties (dépenses)</span><b>${_cm(totS)}</b><i>CHF · factures, tickets, salaires, charges</i></div>
+      <div class="k s"><span>Sorties (dépenses)</span><b>${_cm(totS)}</b><i>CHF · factures, tickets, salaires, charges${totPriv ? ' · sans le privé (' + _cm(totPriv) + ' : impôts perso, 3e pilier)' : ''}</i></div>
       <div class="k r ${res < 0 ? 'neg' : ''}"><span>Résultat (entrées − sorties)</span><b>${_cm(res)}</b><i>CHF${totE ? ' · marge ' + Math.round(res / totE * 100) + ' %' : ''}</i></div>
     </div>
     <div class="cp-card">
