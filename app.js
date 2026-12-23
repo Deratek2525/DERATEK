@@ -6233,7 +6233,11 @@ function ficheBonRefresh(complet) {
               <select id="fb-q-${x.k}" class="fb-in${val ? ' fb-q-on' : ''}" onchange="ficheBonModifie(); this.classList.toggle('fb-q-on', !!this.value);">
                 <option value="">— Pas encore demandé —</option>${opts.map(o => `<option${o === val ? ' selected' : ''}>${_escapeHtml(o)}</option>`).join('')}
               </select></div>`; }).join(''); })()}</div>
-          <button class="btn btn-navy btn-sm" style="margin-top:12px" onclick="bonQuestionsGenererTexte()">✍️ Rédiger le texte dans ma note</button>
+          <div class="fb-t" style="margin-top:16px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">📄 Texte du constat
+            <span style="display:flex;gap:6px"><button class="btn btn-navy btn-sm" onclick="bonQuestionsGenererTexte()">✍️ Rédiger depuis les réponses</button>
+            <button class="btn btn-ghost btn-sm" onclick="bonConstatCopier()">📋 Copier</button></span></div>
+          <div class="fb-aide">Texte rédigé à partir des réponses ci-dessus (séparé de la note interne). Vous pouvez le modifier, puis le copier dans le rapport.</div>
+          <textarea id="fb-constat" class="fb-ta" rows="6" placeholder="Choisissez les réponses puis cliquez sur « Rédiger depuis les réponses »…" oninput="ficheBonModifie()">${_escapeHtml(nd.constat || '')}</textarea>
         </div>
 
         <div class="fb-card">
@@ -6441,6 +6445,7 @@ function ficheBonEnregistrer() {
     rapTr: nd0.rapTr || '',
     // Questions clés posées au client (listes déroulantes de la fiche)
     questions: document.getElementById('fb-q-depuis') ? _fbQLire() : (nd0.questions || {}),
+    constat: lu('constat') !== undefined ? String(lu('constat')).trim() : (nd0.constat || ''),
     // Les petites notes de la chronologie ne sont pas dans ce formulaire :
     // on les reprend telles quelles, sinon « Enregistrer » les effacerait.
     chrono: nd0.chrono || {},
@@ -7906,7 +7911,7 @@ function _bonNoteNuisibleOptions(selected) {
 // note en texte brut est lue comme { texte: "..." }.
 function _bonNoteData(b) {
   const raw = (typeof b === 'string') ? b : _bonNote(b);
-  const base = { statut: '', nuisible: '', nuisible2: '', typeInterv: '', prixHT: '', rabais: '', tva: '', texte: '', rapTr: '', chrono: {}, questions: {} };
+  const base = { statut: '', nuisible: '', nuisible2: '', typeInterv: '', prixHT: '', rabais: '', tva: '', texte: '', rapTr: '', chrono: {}, questions: {}, constat: '' };
   if (!raw) return base;
   const s = raw.trim();
   if (s.charAt(0) === '{') {
@@ -7918,7 +7923,8 @@ function _bonNoteData(b) {
         rabais: (o.rabais != null ? o.rabais : ''), tva: (o.tva != null ? o.tva : ''),
         texte: o.texte || '', rapTr: o.rapTr || '',
         chrono: (o.chrono && typeof o.chrono === 'object' && !Array.isArray(o.chrono)) ? o.chrono : {},
-        questions: (o.questions && typeof o.questions === 'object' && !Array.isArray(o.questions)) ? o.questions : {}
+        questions: (o.questions && typeof o.questions === 'object' && !Array.isArray(o.questions)) ? o.questions : {},
+        constat: o.constat || ''
       };
     } catch (e) { /* pas du JSON → texte brut */ }
   }
@@ -8009,13 +8015,26 @@ function bonQuestionsGenererTexte() {
   if (!Object.keys(q).length) { toast('Choisissez d\'abord au moins une réponse', '#e63946'); return; }
   const nuis = (document.getElementById('fb-nuisible') || {}).value || '';
   const txt = _bonTexteDepuisReponses(q, nuis);
-  const ta = document.getElementById('fb-noteTexte');
+  const ta = document.getElementById('fb-constat');
   if (!ta) return;
-  ta.value = (ta.value.trim() ? ta.value.trim() + '\n\n' : '') + txt;
+  if (ta.value.trim() && ta.value.trim() !== txt && !confirm('Remplacer le texte du constat déjà écrit ?')) return;
+  ta.value = txt;
+  document.querySelectorAll('.fb-ms[open]').forEach(d => d.open = false);
   ficheBonModifie();
   ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  toast('✍️ Texte ajouté à la note — relisez puis enregistrez', '#2d9e6b');
+  toast('✍️ Texte du constat rédigé — relisez puis enregistrez', '#2d9e6b');
 }
+function bonConstatCopier() {
+  const ta = document.getElementById('fb-constat'); if (!ta || !ta.value.trim()) { toast('Aucun texte à copier', '#e63946'); return; }
+  const ok = () => toast('📋 Texte copié', '#2d9e6b');
+  if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(ok, () => { ta.select(); document.execCommand('copy'); ok(); });
+  else { ta.select(); document.execCommand('copy'); ok(); }
+}
+// Listes à choix multiples : une seule ouverte à la fois, et fermeture en cliquant ailleurs
+document.addEventListener('click', e => {
+  const cur = e.target.closest && e.target.closest('.fb-ms');
+  document.querySelectorAll('.fb-ms[open]').forEach(d => { if (d !== cur) d.open = false; });
+});
 function _bonQuestionsTexte(d) {
   const q = _bonQNorm((d && d.questions) || {});
   return BON_QUESTIONS.filter(x => _bonQListe(q[x.k]).length).map(x => x.q + ' → ' + _bonQListe(q[x.k]).join(', ')).join('\n');
@@ -8023,7 +8042,7 @@ function _bonQuestionsTexte(d) {
 function _bonNoteHasData(d) {
   const chronoRempli = !!(d && d.chrono && Object.keys(d.chrono).some(k => String(d.chrono[k] || '').trim()));
   const qRempli = !!(d && d.questions && Object.keys(d.questions).some(k => String(d.questions[k] || '').trim()));
-  return !!(d && (d.statut || d.nuisible || d.nuisible2 || d.typeInterv || (d.prixHT !== '' && d.prixHT != null) || (d.texte || '').trim() || chronoRempli || qRempli));
+  return !!(d && (d.statut || d.nuisible || d.nuisible2 || d.typeInterv || (d.prixHT !== '' && d.prixHT != null) || (d.texte || '').trim() || chronoRempli || qRempli || (d.constat || '').trim()));
 }
 // ── Petites notes de la chronologie ───────────────────────────────────────────
 // Chaque evenement de la chronologie (bon recu, passage, rapport, rendez-vous...)
@@ -8473,6 +8492,7 @@ function saveBonNote() {
     texte: (val('bon-note-text') || '').trim(),
     rapTr: _ndAvant.rapTr || '',
     questions: _ndAvant.questions || {},
+    constat: _ndAvant.constat || '',
     chrono: _ndAvant.chrono || {},
   };
   const payload = (_bonNoteHasData(data) || data.rapTr) ? JSON.stringify(data) : '';
