@@ -6217,6 +6217,14 @@ function ficheBonRefresh(complet) {
               ${_bonNoteStatutOptions(nd.statut)}
             </select>
           </div>
+          <div class="fb-t" style="margin-top:14px;font-size:14px">❓ Questions clés au client</div>
+          <div class="fb-aide">Choisissez la réponse dans chaque liste. Les réponses sont enregistrées avec la note interne.</div>
+          <div class="fb-2">${BON_QUESTIONS.map(x => { const val = (nd.questions || {})[x.k] || '';
+            const opts = x.o.indexOf(val) < 0 && val ? x.o.concat([val]) : x.o;
+            return `<div class="fb-ch"><label for="fb-q-${x.k}">${_escapeHtml(x.q)}</label>
+              <select id="fb-q-${x.k}" class="fb-in${val ? ' fb-q-on' : ''}" onchange="ficheBonModifie(); this.classList.toggle('fb-q-on', !!this.value);">
+                <option value="">— Pas encore demandé —</option>${opts.map(o => `<option${o === val ? ' selected' : ''}>${_escapeHtml(o)}</option>`).join('')}
+              </select></div>`; }).join('')}</div>
         </div>
 
         <div class="fb-card">
@@ -6422,6 +6430,8 @@ function ficheBonEnregistrer() {
     prixHT: nd0.prixHT, rabais: nd0.rabais, tva: nd0.tva,
     texte: lu('noteTexte') !== undefined ? String(lu('noteTexte')).trim() : nd0.texte,
     rapTr: nd0.rapTr || '',
+    // Questions clés posées au client (listes déroulantes de la fiche)
+    questions: (() => { const q = Object.assign({}, nd0.questions || {}); BON_QUESTIONS.forEach(x => { const el = document.getElementById('fb-q-' + x.k); if (el) { if (el.value) q[x.k] = el.value; else delete q[x.k]; } }); return q; })(),
     // Les petites notes de la chronologie ne sont pas dans ce formulaire :
     // on les reprend telles quelles, sinon « Enregistrer » les effacerait.
     chrono: nd0.chrono || {},
@@ -7887,7 +7897,7 @@ function _bonNoteNuisibleOptions(selected) {
 // note en texte brut est lue comme { texte: "..." }.
 function _bonNoteData(b) {
   const raw = (typeof b === 'string') ? b : _bonNote(b);
-  const base = { statut: '', nuisible: '', nuisible2: '', typeInterv: '', prixHT: '', rabais: '', tva: '', texte: '', rapTr: '', chrono: {} };
+  const base = { statut: '', nuisible: '', nuisible2: '', typeInterv: '', prixHT: '', rabais: '', tva: '', texte: '', rapTr: '', chrono: {}, questions: {} };
   if (!raw) return base;
   const s = raw.trim();
   if (s.charAt(0) === '{') {
@@ -7898,16 +7908,41 @@ function _bonNoteData(b) {
         prixHT: (o.prixHT != null ? o.prixHT : ''),
         rabais: (o.rabais != null ? o.rabais : ''), tva: (o.tva != null ? o.tva : ''),
         texte: o.texte || '', rapTr: o.rapTr || '',
-        chrono: (o.chrono && typeof o.chrono === 'object' && !Array.isArray(o.chrono)) ? o.chrono : {}
+        chrono: (o.chrono && typeof o.chrono === 'object' && !Array.isArray(o.chrono)) ? o.chrono : {},
+        questions: (o.questions && typeof o.questions === 'object' && !Array.isArray(o.questions)) ? o.questions : {}
       };
     } catch (e) { /* pas du JSON → texte brut */ }
   }
   base.texte = raw;
   return base;
 }
+// Questions clés posées au client, avec leurs réponses toutes prêtes
+const BON_QUESTIONS = [
+  { k: 'depuis', q: 'Depuis combien de temps avez-vous ce problème ?',
+    o: ['1 jour', '2 jours', '3 jours', '4 jours', '5 jours', '6 jours', '7 jours', '8 jours', '9 jours', '1 semaine', '2 semaines', '3 semaines', '1 mois (30 jours)', '6 semaines', '2 mois', '3 mois', '4 mois', 'Plus de 4 mois'] },
+  { k: 'ou', q: 'Où avez-vous constaté le problème ?',
+    o: ['Cuisine', 'Salle de bain / WC', 'Chambre', 'Salon', 'Cave', 'Grenier / combles', 'Garage', 'Buanderie', 'Cage d\'escalier / parties communes', 'Extérieur / jardin', 'Plusieurs pièces', 'Tout le logement'] },
+  { k: 'combien', q: 'Combien en avez-vous vu ?',
+    o: ['Aucun (seulement des traces)', '1', '2 à 5', '5 à 10', 'Plus de 10', 'Infestation importante'] },
+  { k: 'signes', q: 'Quels signes avez-vous remarqués ?',
+    o: ['Déjections', 'Piqûres', 'Dégâts / grignotages', 'Bruits (nuit, plafond, murs)', 'Odeur', 'Nid', 'Individus vivants', 'Individus morts', 'Plusieurs signes'] },
+  { k: 'quand', q: 'À quel moment les voyez-vous ?',
+    o: ['La nuit', 'Le matin', 'La journée', 'Le soir', 'À tout moment'] },
+  { k: 'voisins', q: 'Les voisins sont-ils aussi touchés ?',
+    o: ['Oui', 'Non', 'Ne sait pas'] },
+  { k: 'traite', q: 'Un traitement a-t-il déjà été fait ?',
+    o: ['Non', 'Oui, avec des produits du commerce', 'Oui, par une autre entreprise', 'Oui, par DERATEK', 'Ne sait pas'] },
+  { k: 'occupants', q: 'Qui vit dans le logement ?',
+    o: ['Adultes seulement', 'Enfants en bas âge', 'Animaux domestiques', 'Enfants et animaux', 'Personne âgée / fragile', 'Femme enceinte'] },
+];
+function _bonQuestionsTexte(d) {
+  const q = (d && d.questions) || {};
+  return BON_QUESTIONS.filter(x => q[x.k]).map(x => x.q + ' → ' + q[x.k]).join('\n');
+}
 function _bonNoteHasData(d) {
   const chronoRempli = !!(d && d.chrono && Object.keys(d.chrono).some(k => String(d.chrono[k] || '').trim()));
-  return !!(d && (d.statut || d.nuisible || d.nuisible2 || d.typeInterv || (d.prixHT !== '' && d.prixHT != null) || (d.texte || '').trim() || chronoRempli));
+  const qRempli = !!(d && d.questions && Object.keys(d.questions).some(k => String(d.questions[k] || '').trim()));
+  return !!(d && (d.statut || d.nuisible || d.nuisible2 || d.typeInterv || (d.prixHT !== '' && d.prixHT != null) || (d.texte || '').trim() || chronoRempli || qRempli));
 }
 // ── Petites notes de la chronologie ───────────────────────────────────────────
 // Chaque evenement de la chronologie (bon recu, passage, rapport, rendez-vous...)
@@ -8356,6 +8391,7 @@ function saveBonNote() {
     tva: htRaw === '' ? '' : (parseFloat(val('bon-note-tva')) || 0),
     texte: (val('bon-note-text') || '').trim(),
     rapTr: _ndAvant.rapTr || '',
+    questions: _ndAvant.questions || {},
     chrono: _ndAvant.chrono || {},
   };
   const payload = (_bonNoteHasData(data) || data.rapTr) ? JSON.stringify(data) : '';
