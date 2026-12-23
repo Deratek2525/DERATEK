@@ -7930,7 +7930,7 @@ const BON_QUESTIONS = [
   { k: 'depuis', q: 'Depuis combien de temps avez-vous ce problème ?',
     o: ['1 jour', '2 jours', '3 jours', '4 jours', '5 jours', '6 jours', '7 jours', '8 jours', '9 jours', '1 semaine', '2 semaines', '3 semaines', '1 mois (30 jours)', '6 semaines', '2 mois', '3 mois', '4 mois', 'Plus de 4 mois'] },
   { k: 'ou', m: true, q: 'Où avez-vous constaté le problème ?',
-    o: ['Cuisine', 'Salle de bain / WC', 'Chambre', 'Salon', 'Cave', 'Grenier / combles', 'Garage', 'Buanderie', 'Cage d\'escalier / parties communes', 'Extérieur / jardin', 'Plusieurs pièces', 'Tout le logement'] },
+    o: ['Cuisine', 'Salle de bain / WC', 'Chambre', 'Salon', 'Couloir / hall d\'entrée', 'Cave', 'Grenier / combles', 'Garage', 'Buanderie', 'Cage d\'escalier / parties communes', 'Extérieur / jardin', 'Plusieurs pièces', 'Tout le logement'] },
   { k: 'combien', q: 'Combien en avez-vous vu ?',
     o: ['Aucun (seulement des traces)', '1', '2 à 5', '5 à 10', 'Plus de 10', 'Infestation importante'] },
   { k: 'signes', m: true, q: 'Quels signes avez-vous remarqués ?',
@@ -7970,7 +7970,7 @@ function fbQMaj(k) {
   box.classList.toggle('fb-q-on', v.length > 0);
   ficheBonModifie();
 }
-const _BON_LIEUX = { 'Cuisine': 'la cuisine', 'Salle de bain / WC': 'la salle de bain / les WC', 'Chambre': 'la chambre', 'Salon': 'le salon', 'Cave': 'la cave',
+const _BON_LIEUX = { 'Cuisine': 'la cuisine', 'Salle de bain / WC': 'la salle de bain / les WC', 'Chambre': 'la chambre', 'Salon': 'le salon', "Couloir / hall d'entrée": "le couloir / le hall d'entrée", 'Cave': 'la cave',
   'Grenier / combles': 'les combles / le grenier', 'Garage': 'le garage', 'Buanderie': 'la buanderie', "Cage d'escalier / parties communes": 'les parties communes',
   'Extérieur / jardin': "l'extérieur / le jardin", 'Plusieurs pièces': 'plusieurs pièces', 'Tout le logement': "l'ensemble du logement" };
 // Rédige un paragraphe de constat à partir des réponses choisies dans la fiche du bon
