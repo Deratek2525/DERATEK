@@ -6219,12 +6219,20 @@ function ficheBonRefresh(complet) {
           </div>
           <div class="fb-t" style="margin-top:14px;font-size:14px">❓ Questions clés au client</div>
           <div class="fb-aide">Choisissez la réponse dans chaque liste. Les réponses sont enregistrées avec la note interne.</div>
-          <div class="fb-2">${BON_QUESTIONS.map(x => { const val = (nd.questions || {})[x.k] || '';
+          <div class="fb-2">${(() => { const qq = _bonQNorm(nd.questions || {}); return BON_QUESTIONS.map(x => {
+            if (x.m) {
+              const vals = _bonQListe(qq[x.k]);
+              const opts = x.o.concat(vals.filter(v => x.o.indexOf(v) < 0));
+              return `<div class="fb-ch${x.k === 'app' ? ' fb-q-large' : ''}"><label>${_escapeHtml(x.q)} <i class="fb-q-mult">plusieurs choix</i></label>
+                <details id="fb-q-${x.k}" class="fb-ms${vals.length ? ' fb-q-on' : ''}"><summary><span>${vals.length ? _escapeHtml(vals.join(' · ')) : '— Pas encore demandé —'}</span></summary>
+                <div class="fb-ms-l">${opts.map(o => `<label><input type="checkbox" value="${_escapeHtml(o)}"${vals.indexOf(o) >= 0 ? ' checked' : ''} onchange="fbQMaj('${x.k}')"> ${_escapeHtml(o)}</label>`).join('')}</div></details></div>`;
+            }
+            const val = qq[x.k] || '';
             const opts = x.o.indexOf(val) < 0 && val ? x.o.concat([val]) : x.o;
             return `<div class="fb-ch"><label for="fb-q-${x.k}">${_escapeHtml(x.q)}</label>
               <select id="fb-q-${x.k}" class="fb-in${val ? ' fb-q-on' : ''}" onchange="ficheBonModifie(); this.classList.toggle('fb-q-on', !!this.value);">
-                <option value="">${/^app/.test(x.k) ? '— Aucun —' : '— Pas encore demandé —'}</option>${opts.map(o => `<option${o === val ? ' selected' : ''}>${_escapeHtml(o)}</option>`).join('')}
-              </select></div>`; }).join('')}</div>
+                <option value="">— Pas encore demandé —</option>${opts.map(o => `<option${o === val ? ' selected' : ''}>${_escapeHtml(o)}</option>`).join('')}
+              </select></div>`; }).join(''); })()}</div>
           <button class="btn btn-navy btn-sm" style="margin-top:12px" onclick="bonQuestionsGenererTexte()">✍️ Rédiger le texte dans ma note</button>
         </div>
 
@@ -6432,7 +6440,7 @@ function ficheBonEnregistrer() {
     texte: lu('noteTexte') !== undefined ? String(lu('noteTexte')).trim() : nd0.texte,
     rapTr: nd0.rapTr || '',
     // Questions clés posées au client (listes déroulantes de la fiche)
-    questions: (() => { const q = Object.assign({}, nd0.questions || {}); BON_QUESTIONS.forEach(x => { const el = document.getElementById('fb-q-' + x.k); if (el) { if (el.value) q[x.k] = el.value; else delete q[x.k]; } }); return q; })(),
+    questions: document.getElementById('fb-q-depuis') ? _fbQLire() : (nd0.questions || {}),
     // Les petites notes de la chronologie ne sont pas dans ce formulaire :
     // on les reprend telles quelles, sinon « Enregistrer » les effacerait.
     chrono: nd0.chrono || {},
@@ -7921,52 +7929,83 @@ function _bonNoteData(b) {
 const BON_QUESTIONS = [
   { k: 'depuis', q: 'Depuis combien de temps avez-vous ce problème ?',
     o: ['1 jour', '2 jours', '3 jours', '4 jours', '5 jours', '6 jours', '7 jours', '8 jours', '9 jours', '1 semaine', '2 semaines', '3 semaines', '1 mois (30 jours)', '6 semaines', '2 mois', '3 mois', '4 mois', 'Plus de 4 mois'] },
-  { k: 'ou', q: 'Où avez-vous constaté le problème ?',
+  { k: 'ou', m: true, q: 'Où avez-vous constaté le problème ?',
     o: ['Cuisine', 'Salle de bain / WC', 'Chambre', 'Salon', 'Cave', 'Grenier / combles', 'Garage', 'Buanderie', 'Cage d\'escalier / parties communes', 'Extérieur / jardin', 'Plusieurs pièces', 'Tout le logement'] },
   { k: 'combien', q: 'Combien en avez-vous vu ?',
     o: ['Aucun (seulement des traces)', '1', '2 à 5', '5 à 10', 'Plus de 10', 'Infestation importante'] },
-  { k: 'signes', q: 'Quels signes avez-vous remarqués ?',
-    o: ['Déjections', 'Piqûres', 'Dégâts / grignotages', 'Bruits (nuit, plafond, murs)', 'Odeur', 'Nid', 'Individus vivants', 'Individus morts', 'Plusieurs signes'] },
-  { k: 'quand', q: 'À quel moment les voyez-vous ?',
+  { k: 'signes', m: true, q: 'Quels signes avez-vous remarqués ?',
+    o: ['Déjections', 'Piqûres', 'Dégâts / grignotages', 'Bruits (nuit, plafond, murs)', 'Odeur', 'Nid', 'Individus vivants', 'Individus morts', ] },
+  { k: 'quand', m: true, q: 'À quel moment les voyez-vous ?',
     o: ['La nuit', 'Le matin', 'La journée', 'Le soir', 'À tout moment'] },
   { k: 'voisins', q: 'Les voisins sont-ils aussi touchés ?',
     o: ['Oui', 'Non', 'Ne sait pas'] },
-  { k: 'traite', q: 'Un traitement a-t-il déjà été fait ?',
+  { k: 'traite', m: true, q: 'Un traitement a-t-il déjà été fait ?',
     o: ['Non', 'Oui, avec des produits du commerce', 'Oui, par une autre entreprise', 'Oui, par DERATEK', 'Ne sait pas'] },
-  { k: 'app1', q: 'Traitement appliqué', o: ["Mise en place de boîtes d'appâtage sécurisées pour rats, incluant un rodenticide professionnel à base de brodifacoum", "Mise en place de boîtes d'appâtage sécurisées pour rats, incluant un rodenticide professionnel à base de difénacoum", "Mise en place de boîtes d'appâtage sécurisées pour rats, incluant un rodenticide professionnel à base de bromadiolone", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base de brodifacoum", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base de difénacoum", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base de bromadiolone", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base d'alphachloralose", "Mise en place de pièges mécaniques pour rongeurs", "Application d'un répulsif professionnel contre les rongeurs", "Application d'un répulsif professionnel contre les fouines", "Application de gels professionnels contre les blattes germaniques", "Application de gels professionnels contre les blattes orientales", "Application de gels professionnels contre les blattes américaines", "Application de gels professionnels contre les blattes rayées", "Application de gels professionnels contre les fourmis Lasius", "Application de gels professionnels contre les fourmis pharaon (stérilisation des reines)", "Application de gels professionnels contre les fourmis Tapinoma", "Pulvérisation insecticide professionnelle contre les punaises de lit", "Traitement à la vapeur sèche contre les punaises de lit", "Application de poudre insecticide professionnelle", "Pulvérisation insecticide professionnelle contre les puces", "Destruction du nid de guêpes", "Destruction du nid de frelons", "Mise en place de pièges de monitoring"] },
-  { k: 'app2', q: 'Second traitement (optionnel)', o: null },
-  { k: 'occupants', q: 'Qui vit dans le logement ?',
-    o: ['Adultes seulement', 'Enfants en bas âge', 'Animaux domestiques', 'Enfants et animaux', 'Personne âgée / fragile', 'Femme enceinte'] },
+  { k: 'app', q: 'Traitement(s) appliqué(s)', m: true, o: ["Mise en place de boîtes d'appâtage sécurisées pour rats, incluant un rodenticide professionnel à base de brodifacoum", "Mise en place de boîtes d'appâtage sécurisées pour rats, incluant un rodenticide professionnel à base de difénacoum", "Mise en place de boîtes d'appâtage sécurisées pour rats, incluant un rodenticide professionnel à base de bromadiolone", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base de brodifacoum", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base de difénacoum", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base de bromadiolone", "Mise en place de boîtes d'appâtage sécurisées pour souris, incluant un rodenticide professionnel à base d'alphachloralose", "Mise en place de pièges mécaniques pour rongeurs", "Application d'un répulsif professionnel contre les rongeurs", "Application d'un répulsif professionnel contre les fouines", "Application de gels professionnels contre les blattes germaniques", "Application de gels professionnels contre les blattes orientales", "Application de gels professionnels contre les blattes américaines", "Application de gels professionnels contre les blattes rayées", "Application de gels professionnels contre les fourmis Lasius", "Application de gels professionnels contre les fourmis pharaon (stérilisation des reines)", "Application de gels professionnels contre les fourmis Tapinoma", "Pulvérisation insecticide professionnelle contre les punaises de lit", "Traitement à la vapeur sèche contre les punaises de lit", "Application de poudre insecticide professionnelle", "Pulvérisation insecticide professionnelle contre les puces", "Destruction du nid de guêpes", "Destruction du nid de frelons", "Mise en place de pièges de monitoring"] },
+  { k: 'occupants', m: true, q: 'Qui vit dans le logement ?',
+    o: ['Adultes seulement', 'Enfants en bas âge', 'Animaux domestiques', 'Personne âgée / fragile', 'Femme enceinte'] },
 ];
-BON_QUESTIONS.forEach(x => { if (!x.o) x.o = BON_QUESTIONS.find(y => y.k === 'app1').o; });
+// Réponse à choix multiples : toujours lue comme une liste (les anciennes réponses simples restent valables)
+function _bonQListe(v) { return Array.isArray(v) ? v.filter(Boolean) : (v ? [v] : []); }
+function _bonQJoin(arr, mot) { arr = arr.filter(Boolean); return arr.length < 2 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' ' + (mot || 'et') + ' ' + arr[arr.length - 1]; }
+function _bonQNorm(q) {
+  q = Object.assign({}, q || {});
+  if (q.app1 || q.app2) { q.app = _bonQListe(q.app).concat([q.app1, q.app2].filter(Boolean)); delete q.app1; delete q.app2; }
+  return q;
+}
+// Lit les réponses dans la fiche du bon (listes simples et cases à cocher)
+function _fbQLire() {
+  const q = {};
+  BON_QUESTIONS.forEach(x => {
+    if (x.m) { const v = [...document.querySelectorAll('#fb-q-' + x.k + ' input:checked')].map(c => c.value); if (v.length) q[x.k] = v; }
+    else { const el = document.getElementById('fb-q-' + x.k); if (el && el.value) q[x.k] = el.value; }
+  });
+  return q;
+}
+function fbQMaj(k) {
+  const box = document.getElementById('fb-q-' + k); if (!box) return;
+  const v = [...box.querySelectorAll('input:checked')].map(c => c.value);
+  const sm = box.querySelector('summary span');
+  if (sm) sm.textContent = v.length ? v.join(' · ') : '— Pas encore demandé —';
+  box.classList.toggle('fb-q-on', v.length > 0);
+  ficheBonModifie();
+}
+const _BON_LIEUX = { 'Cuisine': 'la cuisine', 'Salle de bain / WC': 'la salle de bain / les WC', 'Chambre': 'la chambre', 'Salon': 'le salon', 'Cave': 'la cave',
+  'Grenier / combles': 'les combles / le grenier', 'Garage': 'le garage', 'Buanderie': 'la buanderie', "Cage d'escalier / parties communes": 'les parties communes',
+  'Extérieur / jardin': "l'extérieur / le jardin", 'Plusieurs pièces': 'plusieurs pièces', 'Tout le logement': "l'ensemble du logement" };
 // Rédige un paragraphe de constat à partir des réponses choisies dans la fiche du bon
 function _bonTexteDepuisReponses(q, nuisible) {
+  q = _bonQNorm(q);
+  const L = k => _bonQListe(q[k]);
   const n = String(nuisible || '').trim();
   const nom = n ? n.toLowerCase() : 'nuisibles';
   const out = [];
   let p1 = 'Selon les informations transmises par l\'occupant, la présence de ' + nom + ' est constatée';
-  if (q.depuis) p1 += /^plus/i.test(q.depuis) ? ' depuis ' + q.depuis.toLowerCase() : ' depuis ' + q.depuis.replace(/ \(30 jours\)/, '');
-  if (q.ou) p1 += /plusieurs|tout le/i.test(q.ou) ? (/tout le/i.test(q.ou) ? ', dans l\'ensemble du logement' : ', dans plusieurs pièces du logement') : ', principalement ' + (/extérieur/i.test(q.ou) ? 'à l\'extérieur / au jardin' : /cage|communes/i.test(q.ou) ? 'dans les parties communes' : ({ 'Cuisine': 'dans la cuisine', 'Salle de bain / WC': 'dans la salle de bain / les WC', 'Chambre': 'dans la chambre', 'Salon': 'dans le salon', 'Cave': 'à la cave', 'Grenier / combles': 'dans les combles / le grenier', 'Garage': 'dans le garage', 'Buanderie': 'dans la buanderie' }[q.ou] || 'dans : ' + q.ou.toLowerCase()));
+  if (q.depuis) p1 += ' depuis ' + (/^plus/i.test(q.depuis) ? q.depuis.toLowerCase() : q.depuis.replace(/ \(30 jours\)/, ''));
+  const ou = L('ou');
+  if (ou.length) p1 += ou.some(o => /tout le/i.test(o)) ? ', dans l\'ensemble du logement' : ', principalement dans ' + _bonQJoin(ou.map(o => _BON_LIEUX[o] || o.toLowerCase())).replace(/dans l'extérieur/, 'à l\'extérieur');
   out.push(p1 + '.');
   if (q.combien) out.push(/^aucun/i.test(q.combien) ? 'Aucun individu n\'a été aperçu, seules des traces de passage ont été relevées.'
     : /infestation/i.test(q.combien) ? 'L\'occupant fait état d\'une infestation importante.'
     : 'L\'occupant indique avoir observé ' + (q.combien === '1' ? 'un individu' : q.combien.replace('Plus de', 'plus de') + ' individus') + '.');
-  if (q.signes) out.push('Signes constatés : ' + q.signes.toLowerCase() + '.');
-  if (q.quand) out.push(/tout moment/i.test(q.quand) ? 'Les nuisibles sont visibles à tout moment de la journée.' : 'Les nuisibles sont principalement visibles ' + q.quand.toLowerCase() + '.');
+  const sg = L('signes');
+  if (sg.length) out.push('Signes constatés : ' + _bonQJoin(sg.map(x => x.toLowerCase())) + '.');
+  const qd = L('quand');
+  if (qd.length) out.push(qd.some(x => /tout moment/i.test(x)) ? 'Les nuisibles sont visibles à tout moment de la journée.' : 'Les nuisibles sont principalement visibles ' + _bonQJoin(qd.map(x => x.toLowerCase())) + '.');
   if (q.voisins) out.push(q.voisins === 'Oui' ? 'Le voisinage est également touché, ce qui laisse supposer une infestation plus étendue dans l\'immeuble.'
     : q.voisins === 'Non' ? 'Le voisinage ne semble pas concerné.' : 'L\'occupant ignore si le voisinage est également touché.');
-  if (q.traite) out.push(q.traite === 'Non' ? 'Aucun traitement n\'a été réalisé auparavant.'
-    : /commerce/i.test(q.traite) ? 'L\'occupant a déjà utilisé des produits du commerce, sans résultat suffisant.'
-    : /autre entreprise/i.test(q.traite) ? 'Un traitement a déjà été effectué par une autre entreprise.'
-    : /DERATEK/.test(q.traite) ? 'Un traitement a déjà été effectué par DERATEK ; la présente intervention en constitue le suivi.' : '');
-  if (q.occupants && !/adultes seulement/i.test(q.occupants)) out.push('Occupants du logement : ' + q.occupants.toLowerCase() + ' ; les produits et emplacements ont été choisis en conséquence afin de garantir la sécurité de tous.');
-  const apps = [q.app1, q.app2].filter(Boolean);
+  L('traite').forEach(t => out.push(t === 'Non' ? 'Aucun traitement n\'a été réalisé auparavant.'
+    : /commerce/i.test(t) ? 'L\'occupant a déjà utilisé des produits du commerce, sans résultat suffisant.'
+    : /autre entreprise/i.test(t) ? 'Un traitement a déjà été effectué par une autre entreprise.'
+    : /DERATEK/.test(t) ? 'Un traitement a déjà été effectué par DERATEK ; la présente intervention en constitue le suivi.' : ''));
+  const occ = L('occupants').filter(x => !/adultes seulement/i.test(x));
+  if (occ.length) out.push('Occupants du logement : ' + _bonQJoin(occ.map(x => x.toLowerCase())) + ' ; les produits et emplacements ont été choisis en conséquence afin de garantir la sécurité de tous.');
+  const apps = L('app');
   if (apps.length) out.push('Traitement réalisé : ' + apps.map((a, i) => i ? a.charAt(0).toLowerCase() + a.slice(1) : a).join(' ; ') + '.');
   return out.filter(Boolean).join(' ');
 }
 function bonQuestionsGenererTexte() {
-  const q = {};
-  BON_QUESTIONS.forEach(x => { const el = document.getElementById('fb-q-' + x.k); if (el && el.value) q[x.k] = el.value; });
+  const q = _fbQLire();
   if (!Object.keys(q).length) { toast('Choisissez d\'abord au moins une réponse', '#e63946'); return; }
   const nuis = (document.getElementById('fb-nuisible') || {}).value || '';
   const txt = _bonTexteDepuisReponses(q, nuis);
@@ -7978,8 +8017,8 @@ function bonQuestionsGenererTexte() {
   toast('✍️ Texte ajouté à la note — relisez puis enregistrez', '#2d9e6b');
 }
 function _bonQuestionsTexte(d) {
-  const q = (d && d.questions) || {};
-  return BON_QUESTIONS.filter(x => q[x.k]).map(x => x.q + ' → ' + q[x.k]).join('\n');
+  const q = _bonQNorm((d && d.questions) || {});
+  return BON_QUESTIONS.filter(x => _bonQListe(q[x.k]).length).map(x => x.q + ' → ' + _bonQListe(q[x.k]).join(', ')).join('\n');
 }
 function _bonNoteHasData(d) {
   const chronoRempli = !!(d && d.chrono && Object.keys(d.chrono).some(k => String(d.chrono[k] || '').trim()));

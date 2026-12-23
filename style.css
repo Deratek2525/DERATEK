@@ -2567,3 +2567,16 @@ svg.nz { width: 100%; height: 100%; display: block; fill: currentColor; stroke: 
 
 /* Fiche bon : questions clés répondues */
 .fb-in.fb-q-on{border-color:#2563eb;background:#eff6ff;color:#1e3a8a;font-weight:700}
+
+/* Questions clés : listes à choix multiples (volet avec cases à cocher) */
+.fb-ms{border:1.5px solid #d4d8e1;border-radius:10px;background:#fff;font-size:14px}
+.fb-ms summary{list-style:none;cursor:pointer;padding:10px 34px 10px 12px;position:relative;color:#1a2744;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-ms summary::-webkit-details-marker{display:none}
+.fb-ms summary::after{content:'⌄';position:absolute;right:12px;top:6px;font-size:16px;color:#475569}
+.fb-ms[open] summary{border-bottom:1px solid #eef1f6;white-space:normal}
+.fb-ms-l{max-height:260px;overflow:auto;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+.fb-ms-l label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:500;color:#1f2937;padding:6px;border-radius:7px;cursor:pointer}
+.fb-ms-l label:hover{background:#f1f5f9}.fb-ms-l input{margin-top:2px;width:17px;height:17px;flex:none;accent-color:#1d4ed8}
+.fb-ms.fb-q-on{border-color:#2563eb;background:#eff6ff}.fb-ms.fb-q-on summary{color:#1e3a8a;font-weight:700}
+.fb-q-mult{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0;color:#2563eb;font-size:11px;margin-left:4px}
+.fb-ch.fb-q-large{grid-column:1/-1}
